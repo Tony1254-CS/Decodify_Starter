@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
-import { GAME, SCENES, viewport } from '@/config/game';
+import { DEPTH, GAME, SCENES, viewport } from '@/config/game';
 import { resolveTheme, resolveThemeVisuals } from '@/config/theme';
 import { AUDIO, audio } from '@/core/audio';
-import { createBackground } from '@/core/background';
+import { LevelSelectBackdrop, type RouteNode } from '@/core/levelSelectBackdrop';
 import { allLevels, WORLDS, type World } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
@@ -19,12 +19,14 @@ interface Card {
 }
 
 /**
- * Level select. Shows every world & level, theme badges, coin mastery ranks,
- * and starts the chosen level. Progression is read from the save file.
+ * Premium holographic mission-map Level Select (3x2 grid across 2 Worlds).
+ * Features a theme-reactive aura backdrop, campaign route connectors,
+ * per-stage theme accents, and S/A/B mastery badges.
  */
 export class LevelSelectScene extends Phaser.Scene {
   private cards: Card[] = [];
   private selected = 0;
+  private backdrop!: LevelSelectBackdrop;
 
   constructor() {
     super(SCENES.LEVEL_SELECT);
@@ -36,13 +38,12 @@ export class LevelSelectScene extends Phaser.Scene {
     audio.playMusic(this, AUDIO.musicMenu);
 
     const { w, h, cx } = viewport(this);
-    const theme = resolveTheme('crystal');
-    createBackground(this, theme, w, 'crystal');
+    this.backdrop = new LevelSelectBackdrop(this, w, h);
     createAudioPill(this, w - 72, 26);
 
     // Top-left clickable Back pill
     const backBg = this.add
-      .rectangle(0, 0, 108, 26, 0x16202e, 0.88)
+      .rectangle(0, 0, 108, 26, 0x0b1220, 0.88)
       .setStrokeStyle(1.5, 0xffffff, 0.25);
     const backLabel = this.add
       .text(0, 0, '← BACK (ESC)', {
@@ -54,12 +55,13 @@ export class LevelSelectScene extends Phaser.Scene {
     const backPill = this.add
       .container(70, 26, [backBg, backLabel])
       .setSize(108, 26)
+      .setDepth(DEPTH.hud)
       .setInteractive({ useHandCursor: true });
     backPill.on('pointerover', () => {
       backBg.setFillStyle(0x233246, 0.96);
       audio.playUiMove(this);
     });
-    backPill.on('pointerout', () => backBg.setFillStyle(0x16202e, 0.88));
+    backPill.on('pointerout', () => backBg.setFillStyle(0x0b1220, 0.88));
     backPill.on('pointerdown', () => {
       audio.playUiMove(this);
       this.scene.start(SCENES.TITLE);
@@ -68,14 +70,15 @@ export class LevelSelectScene extends Phaser.Scene {
     const levels = allLevels();
     const totalMax = levels.reduce((sum, l) => sum + maxCoinsInLevel(l), 0);
     const totalCollected = levels.reduce((sum, l) => sum + (save.bestFor(l.id)?.coins ?? 0), 0);
+    const unlockedCount = levels.filter((l) => save.isUnlocked(l.id)).length;
 
     this.add
-      .text(cx, 46, 'Choose a Level', {
+      .text(cx, 40, 'CHOOSE A STAGE', {
         fontFamily: GAME.FONT,
-        fontSize: '38px',
+        fontSize: '34px',
         fontStyle: 'bold',
         color: '#ffffff',
-        stroke: '#0b1220',
+        stroke: '#060a17',
         strokeThickness: 8,
       })
       .setOrigin(0.5);
@@ -83,53 +86,49 @@ export class LevelSelectScene extends Phaser.Scene {
     this.add
       .text(
         cx,
-        82,
-        `Campaign Coins: ${totalCollected}/${totalMax}  ·  Beat a stage to unlock the next`,
+        74,
+        `Campaign Coins: ${totalCollected}/${totalMax}  ·  Unlocked: ${unlockedCount}/${levels.length}`,
         {
-          fontFamily: GAME.FONT,
-          fontSize: '14px',
+          fontFamily: GAME.MONO,
+          fontSize: '12px',
           color: '#dbe7ff',
-          stroke: '#0b1220',
+          stroke: '#060a17',
           strokeThickness: 4,
         },
       )
       .setOrigin(0.5);
 
-    const worldStartY = Math.max(122, h * 0.22);
-    const worldStepY = Math.max(184, (h - 170) / WORLDS.length);
+    const worldStartY = Math.max(114, h * 0.21);
+    const worldStepY = Math.max(182, (h - 178) / WORLDS.length);
+    const routeNodes: RouteNode[] = [];
 
     WORLDS.forEach((world, worldIndex) => {
       const titleY = worldStartY + worldIndex * worldStepY;
-      this.add
-        .text(cx, titleY, world.name.toUpperCase(), {
-          fontFamily: GAME.MONO,
-          fontSize: '13px',
-          fontStyle: 'bold',
-          color: '#ffe9a8',
-          stroke: '#16202e',
-          strokeThickness: 4,
-        })
-        .setOrigin(0.5);
+      this.drawWorldHeader(cx, titleY, world.name.toUpperCase());
 
       world.levels.forEach((level, localIndex) => {
-        this.createCard(world, worldIndex, level, localIndex, titleY + 86, cx);
+        const pos = this.createCard(world, worldIndex, level, localIndex, titleY + 84, cx);
+        routeNodes.push({ x: pos.x, y: pos.y, unlocked: save.isUnlocked(level.id) });
       });
     });
+
+    this.backdrop.drawRoute(routeNodes);
+
+    // Bottom translucent glass dock (matches TitleScene)
+    this.add
+      .rectangle(cx, h - 22, w, 44, 0x080e1a, 0.84)
+      .setStrokeStyle(1, 0x7ef2d0, 0.22)
+      .setDepth(DEPTH.overlay - 1);
 
     this.add
       .text(
         cx,
-        h - 28,
-        '← → ↑ ↓  select    ENTER  play    1-5  quick play    U  unlock all    M  mute    ESC  back',
-        {
-          fontFamily: GAME.MONO,
-          fontSize: '12px',
-          color: '#eef5ff',
-          stroke: '#102418',
-          strokeThickness: 3,
-        },
+        h - 22,
+        '← → ↑ ↓  Select   ·   ENTER  Play   ·   1-6  Quick Play   ·   U  Unlock All   ·   M  Mute   ·   ESC  Back',
+        { fontFamily: GAME.MONO, fontSize: '11px', color: '#dbe7ff' },
       )
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
 
     this.select(data?.selected ?? 0, false);
 
@@ -149,8 +148,8 @@ export class LevelSelectScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
     this.input.keyboard?.on('keydown-U', () => {
       audio.playUiConfirm(this);
-      save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
-      this.scene.restart();
+      save.unlockAll(levels.map((l) => l.id));
+      this.scene.restart({ selected: this.selected });
     });
     this.input.keyboard?.on('keydown-ESC', () => {
       audio.playUiMove(this);
@@ -167,6 +166,20 @@ export class LevelSelectScene extends Phaser.Scene {
     });
   }
 
+  private drawWorldHeader(cx: number, y: number, title: string): void {
+    this.add.rectangle(cx - 210, y, 120, 1.5, 0x7ef2d0, 0.25);
+    this.add.rectangle(cx + 210, y, 120, 1.5, 0x7ef2d0, 0.25);
+    this.add.rectangle(cx, y, 276, 22, 0x091124, 0.94).setStrokeStyle(1, 0xffd166, 0.28);
+    this.add
+      .text(cx, y, title, {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#ffe9a8',
+      })
+      .setOrigin(0.5);
+  }
+
   private createCard(
     world: World,
     worldIndex: number,
@@ -174,20 +187,26 @@ export class LevelSelectScene extends Phaser.Scene {
     localIndex: number,
     y: number,
     centerX: number,
-  ): void {
+  ): { x: number; y: number } {
     const unlocked = save.isUnlocked(level.id);
     const visuals = resolveThemeVisuals(level.theme);
-    const width = 232;
-    const height = 136;
-    const gap = 26;
+    const theme = resolveTheme(level.theme);
+    const width = 230;
+    const height = 132;
+    const gap = 32;
     const total = world.levels.length * width + (world.levels.length - 1) * gap;
     const x = centerX - total / 2 + width / 2 + localIndex * (width + gap);
 
-    const frame = this.add.rectangle(0, 0, width, height, 0x16202e, 0.92).setOrigin(0.5);
-    frame.setStrokeStyle(2, 0xffffff, 0.2);
+    const frame = this.add.rectangle(0, 0, width, height, 0x111a2c, 0.94).setOrigin(0.5);
+    frame.setStrokeStyle(2, 0xffffff, 0.18);
+
+    // Top theme accent bar inside the card
+    const accentBar = this.add
+      .rectangle(0, -height / 2 + 2, width - 4, 4, unlocked ? theme.accent : 0x3b4559, 0.92)
+      .setOrigin(0.5, 0);
 
     const number = this.add
-      .text(-width / 2 + 12, -height / 2 + 10, level.id, {
+      .text(-width / 2 + 12, -height / 2 + 12, level.id, {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#9fb4cc',
@@ -195,7 +214,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0, 0);
 
     const themeTag = this.add
-      .text(width / 2 - 12, -height / 2 + 10, visuals.label, {
+      .text(width / 2 - 12, -height / 2 + 12, visuals.label, {
         fontFamily: GAME.MONO,
         fontSize: '11px',
         color: unlocked ? visuals.badgeColor : '#6c7c94',
@@ -215,21 +234,23 @@ export class LevelSelectScene extends Phaser.Scene {
 
     const best = save.bestFor(level.id);
     const maxCoins = maxCoinsInLevel(level);
+    const rank = best ? computeLevelRank(best.coins, maxCoins) : null;
+    const rankColor = rank === 'S' ? '#ffd166' : rank === 'A' ? '#7ef2d0' : '#dbe7ff';
     const statsLabel = best
-      ? `${best.coins}/${maxCoins} coins · Rank ${computeLevelRank(best.coins, maxCoins)}`
+      ? `${best.coins}/${maxCoins} coins · ${rank === 'S' ? '★ RANK S' : `Rank ${rank}`}`
       : `${maxCoins} coins available`;
 
     const stats = this.add
-      .text(0, 22, statsLabel, {
+      .text(0, 20, statsLabel, {
         fontFamily: GAME.MONO,
         fontSize: '11px',
-        color: best ? '#ffe9a8' : '#9fb4cc',
+        color: best ? rankColor : '#9fb4cc',
         align: 'center',
       })
       .setOrigin(0.5);
 
     const badge = this.add
-      .text(0, height / 2 - 20, unlocked ? 'PLAY' : 'LOCKED', {
+      .text(0, height / 2 - 20, unlocked ? '▶ PLAY' : 'LOCKED', {
         fontFamily: GAME.FONT,
         fontSize: '13px',
         fontStyle: 'bold',
@@ -237,7 +258,15 @@ export class LevelSelectScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const container = this.add.container(x, y, [frame, number, themeTag, name, stats, badge]);
+    const container = this.add.container(x, y, [
+      frame,
+      accentBar,
+      number,
+      themeTag,
+      name,
+      stats,
+      badge,
+    ]);
     container.setSize(width, height);
     container.setInteractive({ useHandCursor: true });
 
@@ -249,6 +278,7 @@ export class LevelSelectScene extends Phaser.Scene {
     });
 
     this.cards.push({ level, worldIndex, container, frame, locked: !unlocked });
+    return { x, y };
   }
 
   private select(index: number, playSound = true): void {
@@ -258,10 +288,23 @@ export class LevelSelectScene extends Phaser.Scene {
       audio.playUiMove(this);
     }
     this.selected = next;
+
+    const selectedCard = this.cards[this.selected];
+    if (selectedCard) {
+      this.backdrop.setTheme(selectedCard.level.theme);
+    }
+
     this.cards.forEach((card, i) => {
       const active = i === this.selected;
-      card.frame.setStrokeStyle(active ? 3 : 2, active ? 0xffd166 : 0xffffff, active ? 0.95 : 0.2);
-      card.frame.setFillStyle(active ? 0x1f2d40 : 0x16202e, 0.94);
+      card.frame.setStrokeStyle(active ? 3 : 2, active ? 0xffd166 : 0xffffff, active ? 0.95 : 0.18);
+      card.frame.setFillStyle(active ? 0x1a2840 : 0x111a2c, active ? 0.98 : 0.92);
+      card.container.setDepth(active ? 2 : 1);
+      this.tweens.add({
+        targets: card.container,
+        scale: active ? 1.045 : 1,
+        duration: 130,
+        ease: 'Sine.easeOut',
+      });
     });
   }
 
@@ -278,7 +321,6 @@ export class LevelSelectScene extends Phaser.Scene {
       .filter(({ card }) => card.worldIndex === targetWorld);
     if (candidates.length === 0) return;
 
-    // Pick closest horizontal card in target world row.
     let best = candidates[0];
     let bestDist = Math.abs(best.card.container.x - current.container.x);
     for (const c of candidates) {

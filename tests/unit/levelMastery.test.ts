@@ -5,12 +5,13 @@ import { computeLevelRank, maxCoinsInLevel } from '@/utils/levelMastery';
 import type { LevelDef } from '@/types';
 
 describe('Campaign worlds & mastery', () => {
-  it('organizes 2 worlds with 5 sequential levels starting at 1-1 -> 1-2', () => {
+  it('organizes 2 worlds with 6 sequential levels starting at 1-1 -> 1-2', () => {
     expect(WORLDS).toHaveLength(2);
-    expect(allLevels().map((l) => l.id)).toEqual(['1-1', '1-2', '1-3', '2-1', '2-2']);
+    expect(allLevels().map((l) => l.id)).toEqual(['1-1', '1-2', '1-3', '2-1', '2-2', '2-3']);
     expect(nextLevel('1-1')?.id).toBe('1-2');
     expect(nextLevel('1-3')?.id).toBe('2-1');
-    expect(nextLevel('2-2')).toBeUndefined();
+    expect(nextLevel('2-2')?.id).toBe('2-3');
+    expect(nextLevel('2-3')).toBeUndefined();
   });
 
   it('counts coins and data shards toward maxCoinsInLevel', () => {

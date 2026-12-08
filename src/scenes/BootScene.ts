@@ -104,7 +104,7 @@ export class TitleScene extends Phaser.Scene {
       .setStrokeStyle(1.5, 0x7ef2d0, 0.45)
       .setDepth(DEPTH.hud);
     this.add
-      .text(96, 26, '2 WORLDS · 5 STAGES', {
+      .text(96, 26, '2 WORLDS · 6 STAGES', {
         fontFamily: GAME.MONO,
         fontSize: '11px',
         color: '#dbe7ff',

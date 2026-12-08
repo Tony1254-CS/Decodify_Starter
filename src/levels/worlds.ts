@@ -3,10 +3,11 @@ import level12 from './world1/1-2.json';
 import level13 from './world1/1-3.json';
 import level21 from './world2/2-1.json';
 import level22 from './world2/2-2.json';
+import level23 from './world2/2-3.json';
 import type { LevelDef } from '@/types';
 
 /**
- * The level list, organized into two Worlds (5 stages total).
+ * The level list, organized into two Worlds (6 stages total — 3x2 grid).
  *
  * To add a level:
  *   1. copy `world1/_template.json` to `world1/your-level.json`
@@ -33,7 +34,11 @@ export const WORLDS: World[] = [
   {
     id: 2,
     name: 'World 2 — The Citadel',
-    levels: [level21 as unknown as LevelDef, level22 as unknown as LevelDef],
+    levels: [
+      level21 as unknown as LevelDef,
+      level22 as unknown as LevelDef,
+      level23 as unknown as LevelDef,
+    ],
   },
 ];
 
