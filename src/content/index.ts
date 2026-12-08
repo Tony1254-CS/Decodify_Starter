@@ -1,8 +1,13 @@
 import { registerEntity } from '@/core/Registry';
+import { Checkpoint } from '@/entities/Checkpoint';
 import { Coin } from '@/entities/Coin';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { RelayBridge } from '@/entities/RelayBridge';
+import { RelayCapacitor } from '@/entities/RelayCapacitor';
+import { SignalBarrier } from '@/entities/SignalBarrier';
+import { Sentinel } from '@/entities/enemies/Sentinel';
 import { Walker } from '@/entities/enemies/Walker';
 
 /**
@@ -47,9 +52,45 @@ registerEntity('npc.keeper', (scene, spec) => {
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
 
-// TODO(workshop): register your NPC here (challenge 1).
-// TODO(workshop): register your enemy here (challenge 2).
-// TODO(workshop): register your collectible here (challenge 6).
+registerEntity('bridge.relay', (scene, spec) => {
+  return new RelayBridge(scene, spec.x, spec.y, {
+    invert: Boolean(spec.invert),
+  });
+});
+
+registerEntity('enemy.sentinel', (scene, spec) => new Sentinel(scene, spec.x, spec.y));
+
+registerEntity('item.relay', (scene, spec) => new RelayCapacitor(scene, spec.x, spec.y));
+
+registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
+
+registerEntity('hazard.barrier', (scene, spec) => new SignalBarrier(scene, spec.x, spec.y));
+
+registerEntity('npc.ada', (scene, spec) => {
+  return new Npc(scene, spec.x, spec.y, {
+    name: String(spec.name ?? 'Ada'),
+    lines: Array.isArray(spec.lines)
+      ? spec.lines.map(String)
+      : [
+          'Every jump and landing fires a signal pulse!',
+          'Press E or Shift to swap your takeoff and landing wires.',
+        ],
+    texture: typeof spec.texture === 'string' ? spec.texture : undefined,
+  });
+});
+
+registerEntity('npc.oracle', (scene, spec) => {
+  return new Npc(scene, spec.x, spec.y, {
+    name: String(spec.name ?? 'Oracle'),
+    lines: Array.isArray(spec.lines)
+      ? spec.lines.map(String)
+      : [
+          'Observatory telemetry online.',
+          'Route STUN to disarm red barriers and Sentinels.',
+        ],
+    texture: typeof spec.texture === 'string' ? spec.texture : undefined,
+  });
+});
 //
 // One line each. The walkthroughs are in docs/CHALLENGES.md.
 //

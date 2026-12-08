@@ -16,16 +16,27 @@ import { seededRandom } from '@/utils/math';
 export const TEX = {
   hero: 'hero',
   walker: 'walker',
+  sentinel: 'sentinel',
   npc: 'npc',
   coin: 'coin',
   goal: 'goal',
   spring: 'spring',
   spike: 'spike',
   platform: 'platform',
+  relayBridge: 'relay-bridge',
+  relayCapacitor: 'relay-capacitor',
+  checkpoint: 'checkpoint',
+  barrier: 'barrier',
   particle: 'particle',
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  tileCaveTop: 'tile-cave-top',
+  tileCaveDirt: 'tile-cave-dirt',
+  tileCyberTop: 'tile-cyber-top',
+  tileCyberDirt: 'tile-cyber-dirt',
+  tileVoidTop: 'tile-void-top',
+  tileVoidDirt: 'tile-void-dirt',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -427,32 +438,156 @@ function drawHero(ctx: Ctx): void {
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
 }
 
+function drawThemedDirt(ctx: Ctx, base: string, trim: string, seed: number): void {
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 32, 32);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
+  ctx.fillRect(0, 22, 32, 10);
+
+  const rand = seededRandom(seed);
+  ctx.fillStyle = trim;
+  for (let i = 0; i < 6; i++) {
+    ctx.fillRect(Math.floor(rand() * 26), 6 + Math.floor(rand() * 20), 4, 2);
+  }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0.5, 0.5, 31, 31);
+}
+
+function drawThemedTop(ctx: Ctx, base: string, trim: string, topBand: string, seed: number): void {
+  drawThemedDirt(ctx, base, trim, seed);
+  ctx.fillStyle = topBand;
+  ctx.fillRect(0, 0, 32, 7);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.fillRect(0, 0, 32, 2);
+}
+
+function drawRelayBridge(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 96, 24);
+  ctx.fillStyle = '#1b354d';
+  rounded(ctx, 0, 2, 96, 18, 4);
+  ctx.fill();
+  ctx.fillStyle = '#7ef2d0';
+  ctx.fillRect(3, 4, 90, 4);
+  ctx.fillStyle = '#5bc0be';
+  [12, 32, 48, 64, 84].forEach((x) => {
+    ctx.fillRect(x - 2, 11, 4, 5);
+  });
+  ctx.strokeStyle = '#d8fff4';
+  ctx.lineWidth = 1;
+  rounded(ctx, 0.5, 2.5, 95, 17, 4);
+  ctx.stroke();
+}
+
+function drawRelayCapacitor(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 24, 24);
+  circle(ctx, 12, 12, 10);
+  ctx.fillStyle = '#1b4353';
+  ctx.fill();
+  circle(ctx, 12, 12, 8);
+  ctx.fillStyle = '#7ef2d0';
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(13, 5);
+  ctx.lineTo(8, 13);
+  ctx.lineTo(12, 13);
+  ctx.lineTo(11, 19);
+  ctx.lineTo(16, 11);
+  ctx.lineTo(12, 11);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawCheckpoint(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(6, 26, 20, 6);
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(13, 10, 6, 16);
+  circle(ctx, 16, 8, 6);
+  ctx.fillStyle = '#ffd166';
+  ctx.fill();
+  circle(ctx, 16, 8, 3);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+}
+
+function drawBarrier(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#3d4450';
+  ctx.fillRect(8, 0, 16, 4);
+  ctx.fillRect(8, 28, 16, 4);
+  ctx.fillStyle = 'rgba(255, 77, 109, 0.5)';
+  ctx.fillRect(10, 4, 12, 24);
+  ctx.fillStyle = '#ff4d6d';
+  ctx.fillRect(13, 4, 6, 24);
+  ctx.fillStyle = '#ffd6df';
+  ctx.fillRect(15, 4, 2, 24);
+}
+
+function drawSentinel(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, hover: number) => {
+    const top = 6 + hover;
+    ctx.fillStyle = '#2d1e3e';
+    rounded(ctx, ox + 5, top, 22, 20, 6);
+    ctx.fill();
+    ctx.fillStyle = '#ef476f';
+    rounded(ctx, ox + 7, top + 2, 18, 6, 3);
+    ctx.fill();
+    // visor
+    ctx.fillStyle = '#0d1117';
+    ctx.fillRect(ox + 8, top + 9, 16, 6);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(ox + 10 + (hover === 0 ? 1 : 3), top + 11, 5, 2);
+    // thruster glow
+    ctx.fillStyle = '#7ef2d0';
+    ctx.fillRect(ox + 9, 27, 4, 3 - hover);
+    ctx.fillRect(ox + 19, 27, 4, 3 - hover);
+  };
+  frame(0, 0);
+  frame(32, 2);
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.tileDirt, 32, 32, drawDirt);
   makeCanvas(scene, TEX.tileGrass, 32, 32, drawGrassTop);
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);
+  makeCanvas(scene, TEX.tileCaveDirt, 32, 32, (c) => drawThemedDirt(c, '#2e3148', 'rgba(143,123,216,0.22)', 11));
+  makeCanvas(scene, TEX.tileCaveTop, 32, 32, (c) => drawThemedTop(c, '#2e3148', 'rgba(143,123,216,0.22)', '#5e6491', 11));
+  makeCanvas(scene, TEX.tileCyberDirt, 32, 32, (c) => drawThemedDirt(c, '#152238', 'rgba(91,192,190,0.28)', 23));
+  makeCanvas(scene, TEX.tileCyberTop, 32, 32, (c) => drawThemedTop(c, '#152238', 'rgba(91,192,190,0.28)', '#3a7ca5', 23));
+  makeCanvas(scene, TEX.tileVoidDirt, 32, 32, (c) => drawThemedDirt(c, '#241432', 'rgba(255,122,156,0.24)', 37));
+  makeCanvas(scene, TEX.tileVoidTop, 32, 32, (c) => drawThemedTop(c, '#241432', 'rgba(255,122,156,0.24)', '#8338ec', 37));
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
+  makeCanvas(scene, TEX.relayBridge, 96, 24, drawRelayBridge);
+  makeCanvas(scene, TEX.relayCapacitor, 24, 24, drawRelayCapacitor);
+  makeCanvas(scene, TEX.checkpoint, 32, 32, drawCheckpoint);
+  makeCanvas(scene, TEX.barrier, 32, 32, drawBarrier);
   makeCanvas(scene, TEX.coin, 24, 24, drawCoin);
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
+  makeCanvas(scene, TEX.sentinel, 64, 32, drawSentinel);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
   });
 
-  // Hero and walker are strips, so we slice them into frames manually.
+  // Hero and enemies are strips, so we slice them into frames manually.
   makeCanvas(scene, TEX.hero, HERO_FRAME_SIZE * HERO_FRAME_COUNT, HERO_FRAME_SIZE, (ctx) => {
     drawHero(ctx);
   });
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
   addStripFrames(scene, TEX.walker, 2, 32);
+  addStripFrames(scene, TEX.sentinel, 2, 32);
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

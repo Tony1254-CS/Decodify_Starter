@@ -74,6 +74,7 @@ export class PreloadScene extends Phaser.Scene {
 
 export class TitleScene extends Phaser.Scene {
   private resetArmed = false;
+  private resetTimer?: Phaser.Time.TimerEvent;
   private footer!: Phaser.GameObjects.Text;
 
   constructor() {
@@ -99,10 +100,10 @@ export class TitleScene extends Phaser.Scene {
       .setShadow(0, 6, '#00000055', 12);
 
     this.add
-      .text(centerX, 214, 'a platformer starter kit', {
+      .text(centerX, 214, 'REWIRE YOUR NEXT MOVE · SIGNAL OBSERVATORY', {
         fontFamily: GAME.FONT,
-        fontSize: '20px',
-        color: '#eaf3ff',
+        fontSize: '18px',
+        color: '#7ef2d0',
       })
       .setOrigin(0.5);
 
@@ -130,7 +131,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning',
+        'A/D move · SPACE jump · S/↓ drop · E/SHIFT rewire · M mute · ~ tuning',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',
@@ -158,10 +159,11 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private resetProgress(): void {
+    this.resetTimer?.remove(false);
     if (!this.resetArmed) {
       this.resetArmed = true;
       this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
-      this.time.delayedCall(2500, () => {
+      this.resetTimer = this.time.delayedCall(2500, () => {
         this.resetArmed = false;
         this.footer.setText('Workshop build 0.1   ·   R resets saved progress').setColor('#c9d6e8');
       });

@@ -46,6 +46,11 @@ export const TUNING = {
   knockbackX: 210,
   /** Vertical knockback when hit, px/s. */
   knockbackY: 300,
+
+  /** Duration that a BRIDGE signal keeps RelayBridges solid, ms. */
+  bridgeDurationMs: 2600,
+  /** Duration that a STUN signal freezes Sentinels & disables barriers, ms. */
+  stunDurationMs: 2400,
 };
 
 export type TuningKey = keyof typeof TUNING;
@@ -82,6 +87,8 @@ export const TUNING_META: Record<TuningKey, TuningMeta> = {
   invulnMs: { label: 'invuln time (ms)', step: 100, min: 0, max: 4000 },
   knockbackX: { label: 'knockback x', step: 10, min: 0, max: 800 },
   knockbackY: { label: 'knockback y', step: 10, min: 0, max: 800 },
+  bridgeDurationMs: { label: 'bridge window (ms)', step: 100, min: 800, max: 6000 },
+  stunDurationMs: { label: 'stun window (ms)', step: 100, min: 800, max: 6000 },
 };
 
 export const TUNING_KEYS = Object.keys(TUNING_META) as TuningKey[];
@@ -98,7 +105,8 @@ export function loadTuningOverrides(): void {
     for (const key of TUNING_KEYS) {
       const value = stored[key];
       if (typeof value === 'number' && Number.isFinite(value)) {
-        TUNING[key] = value;
+        const meta = TUNING_META[key];
+        TUNING[key] = Math.min(meta.max, Math.max(meta.min, value));
       }
     }
   } catch {

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
+import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 
 /** Pause overlay. Runs above the frozen game scene. */
@@ -61,6 +62,7 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private restart(): void {
+    gameState.clearCheckpoint();
     const manager = this.scene.manager;
     manager.stop(SCENES.PAUSE);
     manager.stop(SCENES.HUD);

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { enhanceObservatoryNpc } from '@/ai/CircuitDirector';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
@@ -6,17 +7,22 @@ import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
+import { Checkpoint } from '@/entities/Checkpoint';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
+import { Sentinel } from '@/entities/enemies/Sentinel';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
+import { RelayBridge } from '@/entities/RelayBridge';
+import { SignalBarrier } from '@/entities/SignalBarrier';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
+import { sound } from '@/systems/SoundManager';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { LevelDef, RunResult } from '@/types';
 
@@ -27,6 +33,7 @@ export interface WorldGroups {
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
+  checkpoints: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -35,10 +42,7 @@ interface GameSceneData {
 
 /**
  * The level scene: builds the world, owns the player, and resolves every
- * interaction (collect, stomp, hurt, bounce, finish).
- *
- * Deliberately flat — you can read it top to bottom. Systems live in
- * `src/systems` so this file stays about *rules*, not plumbing.
+ * interaction (collect, stomp, hurt, bounce, signal routing, checkpoints, finish).
  */
 export class GameScene extends Phaser.Scene {
   groups!: WorldGroups;
@@ -49,6 +53,9 @@ export class GameScene extends Phaser.Scene {
   private finished = false;
   private dying = false;
   private tuning?: TuningPanel;
+  private bridges: RelayBridge[] = [];
+  private barriers: SignalBarrier[] = [];
+  private checkpoints: Checkpoint[] = [];
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -67,6 +74,9 @@ export class GameScene extends Phaser.Scene {
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.bridges = [];
+    this.barriers = [];
+    this.checkpoints = [];
     this.platformPrev.clear();
     gameState.startLevel(def.id);
     input.clearTransient();
@@ -83,13 +93,54 @@ export class GameScene extends Phaser.Scene {
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
+      checkpoints: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
     this.level.build();
 
-    const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    for (const child of this.groups.platforms.getChildren()) {
+      if (child instanceof RelayBridge) this.bridges.push(child);
+    }
+    for (const child of this.groups.hazards.getChildren()) {
+      if (child instanceof SignalBarrier) this.barriers.push(child);
+    }
+    for (const child of this.children.list) {
+      if (child instanceof Checkpoint) {
+        this.checkpoints.push(child);
+        this.groups.checkpoints.add(child);
+        if (gameState.checkpoint && gameState.checkpoint.levelId === def.id) {
+          if (Math.abs(child.x - gameState.checkpoint.x) < 2) {
+            child.activated = true;
+            child.setTint(0x7ef2d0);
+          }
+        }
+      }
+    }
+
+    const cp = gameState.checkpoint;
+    const spawn =
+      cp && cp.levelId === def.id
+        ? { x: cp.x, y: cp.y }
+        : this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
+
+    this.player.onSwapRequested = () => {
+      const mode = gameState.swapWiring();
+      sound.playSwap();
+      this.floatText(
+        this.player.x,
+        this.player.y - 28,
+        mode === 'A' ? 'WIRE A: JUMP→BRIDGE' : 'WIRE B: JUMP→STUN',
+        mode === 'A' ? '#7ef2d0' : '#ffd166',
+      );
+    };
+
+    this.player.onSignalEvent = (source, time) => {
+      const target = gameState.fireSignal(source, time, this.player.x, this.player.y);
+      sound.playSignal(source, target);
+      this.burst(this.player.x, this.player.y + 10, target === 'bridge' ? 0x7ef2d0 : 0xff7a9c, 5);
+    };
 
     this.setupCamera();
     this.setupCollisions();
@@ -106,8 +157,14 @@ export class GameScene extends Phaser.Scene {
       coins: gameState.coins,
       score: gameState.score,
     });
+    bus.emit('wiring:changed', {
+      mode: gameState.wiring,
+      takeoffTarget: gameState.takeoffTarget,
+      landTarget: gameState.landTarget,
+    });
 
     this.bindKeys();
+    enhanceObservatoryNpc(this, gameState.attemptToken);
 
     this.events.once('shutdown', () => {
       this.scene.stop(SCENES.HUD);
@@ -123,6 +180,13 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.gravity.y = TUNING.gravity;
 
     if (this.finished || this.dying) return;
+
+    for (const bridge of this.bridges) {
+      bridge.syncSignal(time, this.player.body);
+    }
+    for (const barrier of this.barriers) {
+      barrier.syncSignal(time);
+    }
 
     this.player.update(time, delta);
     this.carryRiders();
@@ -142,7 +206,12 @@ export class GameScene extends Phaser.Scene {
 
   private setupCollisions(): void {
     this.physics.add.collider(this.player, this.level.solids);
-    this.physics.add.collider(this.player, this.level.oneways);
+    this.physics.add.collider(
+      this.player,
+      this.level.oneways,
+      undefined,
+      () => !this.player.isDroppingThrough(this.time.now),
+    );
     this.physics.add.collider(this.player, this.groups.platforms);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
@@ -170,6 +239,14 @@ export class GameScene extends Phaser.Scene {
       (object as Npc).talk(this.time.now);
     });
 
+    this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, object) => {
+      const cp = object as Checkpoint;
+      if (cp.activate(this.levelDef.id)) {
+        sound.playCheckpoint();
+        this.burst(cp.x, cp.y - 16, 0x7ef2d0, 10);
+      }
+    });
+
     if (this.level.goal) {
       this.physics.add.overlap(this.player, this.level.goal, () => {
         this.completeLevel();
@@ -181,7 +258,14 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      if (!this.finished) {
+        gameState.clearCheckpoint();
+        this.scene.restart({ levelId: this.levelDef.id });
+      }
+    });
+    this.input.keyboard?.on('keydown-M', () => {
+      const muted = sound.toggleMute();
+      bus.emit('toast', { text: muted ? '🔇 Audio Muted (M)' : '🔊 Audio Active (M)' });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -194,7 +278,18 @@ export class GameScene extends Phaser.Scene {
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
-    this.burst(coin.x, coin.y, 0xffd166, 6);
+    if (coin.bonusScore > 0) gameState.addScore(coin.bonusScore);
+
+    if (coin.isRelayCapacitor) {
+      gameState.fireBothSignals(this.time.now, coin.x, coin.y);
+      this.player.bounce(480);
+      sound.playRelay();
+      this.floatText(coin.x, coin.y - 18, '⚡ BRIDGE + STUN!', '#7ef2d0');
+      this.burst(coin.x, coin.y, 0x7ef2d0, 10);
+    } else {
+      sound.playCoin();
+      this.burst(coin.x, coin.y, 0xffd166, 6);
+    }
   }
 
   private handleEnemy(enemy: Enemy): void {
@@ -203,26 +298,38 @@ export class GameScene extends Phaser.Scene {
     const player = this.player;
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
 
+    if (enemy instanceof Sentinel && !enemy.isStunned(this.time.now)) {
+      if (stomping) {
+        this.player.bounce(360);
+        sound.playSwap();
+        this.floatText(enemy.x, enemy.y - 20, 'SHIELDED! STUN FIRST', '#ffd166');
+        return;
+      }
+    }
+
     if (stomping) {
       enemy.kill();
       player.bounce();
       gameState.addScore(enemy.points);
+      sound.playStomp();
+      this.floatText(enemy.x, enemy.y - 16, `+${enemy.points}`, '#7ef2d0');
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
       return;
     }
 
     if (!player.hurt(enemy.x, this.time.now)) return;
+    sound.playHurt();
     this.burst(player.x, player.y, 0xff6b6b, 5);
     if (!gameState.loseLife()) this.gameOver();
   }
 
   private handleSpring(spring: Spring): void {
     const player = this.player;
-    // Only launch when not already travelling upward: avoids re-triggering.
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
     player.springBounce();
+    sound.playSpring();
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
@@ -233,6 +340,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = true;
 
     this.player.kill();
+    sound.playHurt();
     const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
 
@@ -244,6 +352,9 @@ export class GameScene extends Phaser.Scene {
 
   private gameOver(): void {
     if (this.finished) return;
+    this.dying = true;
+    this.player.body.setVelocity(0, 0);
+    this.player.body.checkCollision.none = true;
     this.time.delayedCall(120, () => this.finishRun('gameover'));
   }
 
@@ -253,6 +364,8 @@ export class GameScene extends Phaser.Scene {
 
     this.player.body.setVelocity(0, 0);
     this.player.body.enable = false;
+    sound.playVictory();
+    gameState.clearCheckpoint();
 
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
@@ -299,19 +412,12 @@ export class GameScene extends Phaser.Scene {
 
   /* -------------------------------------------------------- platform ride */
 
-  /**
-   * Carry whoever stands on a moving platform by its per-frame motion.
-   *
-   * We cannot use `platform.body.deltaX()` here: Arcade resets its delta after
-   * the physics step, so by the time the scene's `update` runs it is always 0.
-   * Instead we remember where each platform was last frame and move the rider
-   * by the difference.
-   */
   private carryRiders(): void {
     const body = this.player.body;
     const seen = new Set<MovingPlatform>();
 
     for (const child of this.groups.platforms.getChildren()) {
+      if (child instanceof RelayBridge) continue;
       const platform = child as MovingPlatform;
       const platformBody = platform.body;
       if (!platformBody || !platformBody.enable) continue;
@@ -337,6 +443,29 @@ export class GameScene extends Phaser.Scene {
   }
 
   /* ------------------------------------------------------------ effects */
+
+  private floatText(x: number, y: number, message: string, color: string): void {
+    const txt = this.add
+      .text(x, y, message, {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color,
+        stroke: '#0b1220',
+        strokeThickness: 4,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.effects + 1);
+
+    this.tweens.add({
+      targets: txt,
+      y: y - 24,
+      alpha: 0,
+      duration: 680,
+      ease: 'Cubic.easeOut',
+      onComplete: () => txt.destroy(),
+    });
+  }
 
   private burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {

@@ -10,13 +10,15 @@ const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 const DOWN_KEYS = ['ArrowDown', 'KeyS'];
 const JUMP_KEYS = ['Space', 'KeyZ', 'KeyW', 'ArrowUp'];
+const SWAP_KEYS = ['KeyE', 'KeyC', 'ShiftLeft', 'ShiftRight', 'KeyX'];
 
-const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS]);
+const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS, ...SWAP_KEYS]);
 
 class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
-  private touch = { left: false, right: false, jump: false };
+  private swapQueued = false;
+  private touch = { left: false, right: false, jump: false, swap: false };
 
   constructor() {
     if (typeof window === 'undefined') return;
@@ -31,6 +33,7 @@ class InputManager {
       if (event.repeat) return;
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
+      if (SWAP_KEYS.includes(event.code)) this.swapQueued = true;
     }
   };
 
@@ -43,7 +46,9 @@ class InputManager {
 
   private onBlur = (): void => {
     this.held.clear();
-    this.touch.left = this.touch.right = this.touch.jump = false;
+    this.touch.left = this.touch.right = this.touch.jump = this.touch.swap = false;
+    this.jumpQueued = false;
+    this.swapQueued = false;
   };
 
   get left(): boolean {
@@ -73,15 +78,24 @@ class InputManager {
     return true;
   }
 
+  /** Returns true exactly once per wire-swap press. */
+  consumeSwap(): boolean {
+    if (!this.swapQueued) return false;
+    this.swapQueued = false;
+    return true;
+  }
+
   /** Called by on-screen touch buttons. */
-  setTouch(action: 'left' | 'right' | 'jump', down: boolean): void {
+  setTouch(action: 'left' | 'right' | 'jump' | 'swap', down: boolean): void {
     this.touch[action] = down;
     if (action === 'jump' && down) this.jumpQueued = true;
+    if (action === 'swap' && down) this.swapQueued = true;
   }
 
   /** Drop transient state between levels so a held key does not leak. */
   clearTransient(): void {
     this.jumpQueued = false;
+    this.swapQueued = false;
   }
 
   destroy(): void {

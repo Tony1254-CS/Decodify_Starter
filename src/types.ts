@@ -49,7 +49,12 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'cyber' | 'void';
+
+export type SignalSource = 'takeoff' | 'land';
+export type SignalTarget = 'bridge' | 'stun';
+/** Mode A: takeoff -> bridge, land -> stun. Mode B: takeoff -> stun, land -> bridge. */
+export type WiringMode = 'A' | 'B';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -77,6 +82,20 @@ export interface GameEvents {
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
+  'wiring:changed': {
+    mode: WiringMode;
+    takeoffTarget: SignalTarget;
+    landTarget: SignalTarget;
+  };
+  'signal:fired': {
+    source: SignalSource;
+    target: SignalTarget;
+    x: number;
+    y: number;
+  };
+  'bridge:state': { activeUntil: number; durationMs: number };
+  'stun:state': { activeUntil: number; durationMs: number };
+  'ai:status': { mode: 'live' | 'offline' | 'idle'; label: string };
 }
 
 /** Result handed to the ResultScene. */

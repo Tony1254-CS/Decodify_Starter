@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { seededRandom } from '@/utils/math';
 import type { Theme } from '@/types';
 
 /**
@@ -8,6 +9,19 @@ import type { Theme } from '@/types';
  */
 export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
   scene.cameras.main.setBackgroundColor(theme.sky);
+
+  if (theme.sky < 0x400000) {
+    const stars = scene.add.graphics().setScrollFactor(0.05).setDepth(DEPTH.hills - 2);
+    const rand = seededRandom(19);
+    const starWidth = widthPx * 0.05 + GAME.WIDTH;
+    for (let i = 0; i < 65; i++) {
+      stars.fillStyle(0xffffff, 0.25 + rand() * 0.6);
+      const sx = rand() * starWidth;
+      const sy = rand() * (GAME.HEIGHT * 0.72);
+      const r = rand() > 0.8 ? 2 : 1;
+      stars.fillRect(sx, sy, r, r);
+    }
+  }
 
   // Sun / moon, pinned to the camera.
   const sun = scene.add

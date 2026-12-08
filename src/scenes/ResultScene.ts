@@ -53,8 +53,13 @@ export class ResultScene extends Phaser.Scene {
           `Coins collected   ${data.coins}`,
           `Score             ${data.score}`,
           `Lives remaining   ${data.lives}`,
+          `Wire swaps        ${gameState.swapsInLevel}  ·  Pulses  ${gameState.takeoffsInLevel + gameState.landingsInLevel}`,
         ]
-      : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
+      : [
+          `Coins collected   ${data.coins}`,
+          `Score             ${data.score}`,
+          `Wire swaps        ${gameState.swapsInLevel}`,
+        ];
 
     this.add
       .text(GAME.WIDTH / 2, 236, lines.join('\n'), {

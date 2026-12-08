@@ -90,8 +90,20 @@ export class LevelManager {
           case 'solid': {
             this.solidGrid.add(`${x},${y}`);
             const exposedTop = this.kindAt(x, y - 1) !== 'solid';
+            let topTex: string = TEX.tileGrass;
+            let bodyTex: string = TEX.tileDirt;
+            if (this.def.theme === 'cave') {
+              topTex = TEX.tileCaveTop;
+              bodyTex = TEX.tileCaveDirt;
+            } else if (this.def.theme === 'cyber') {
+              topTex = TEX.tileCyberTop;
+              bodyTex = TEX.tileCyberDirt;
+            } else if (this.def.theme === 'void') {
+              topTex = TEX.tileVoidTop;
+              bodyTex = TEX.tileVoidDirt;
+            }
             this.scene.add
-              .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
+              .image(px, py, exposedTop ? topTex : bodyTex)
               .setDepth(DEPTH.tiles);
             break;
           }

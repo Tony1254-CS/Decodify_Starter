@@ -32,12 +32,17 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   readonly spec: PlayerSpec;
   dead = false;
+  onSignalEvent?: (source: 'takeoff' | 'land', time: number) => void;
+  onSwapRequested?: (time: number) => void;
 
   private coyote = 0;
   private buffer = 0;
   private jumpCutDone = true;
   private invulnUntil = 0;
   private facing = 1;
+  private wasOnGround = true;
+  private dropThroughUntil = 0;
+  private spawnedAt = -1;
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -62,11 +67,30 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return time < this.invulnUntil;
   }
 
+  isDroppingThrough(time: number): boolean {
+    return time < this.dropThroughUntil;
+  }
+
   override update(time: number, delta: number): void {
     if (this.dead) return;
 
     const dt = Math.min(delta, 40) / 1000;
     const onGround = this.body.blocked.down;
+
+    if (this.spawnedAt < 0) {
+      this.spawnedAt = time;
+      this.wasOnGround = onGround;
+    }
+
+    if (input.consumeSwap()) {
+      this.onSwapRequested?.(time);
+    }
+
+    if (onGround && input.down) {
+      this.dropThroughUntil = time + 190;
+    } else if (!onGround && input.down && this.body.velocity.y > 0) {
+      this.body.setVelocityY(approach(this.body.velocity.y, TUNING.maxFall, 1500 * dt));
+    }
 
     // Terminal velocity is enforced here so the tuning panel can change it.
     this.body.setMaxVelocity(TUNING.maxRun * 2.2, TUNING.maxFall);
@@ -96,11 +120,24 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.buffer = 0;
         this.coyote = 0;
         this.jumpCutDone = false;
+        this.onSignalEvent?.('takeoff', time);
+        this.setScale(0.85, 1.15);
+        this.scene.tweens.add({ targets: this, scaleX: 1, scaleY: 1, duration: 110 });
       } else if (this.tryAirJump()) {
         this.buffer = 0;
         this.jumpCutDone = false;
+        this.onSignalEvent?.('takeoff', time);
+        this.setScale(0.85, 1.15);
+        this.scene.tweens.add({ targets: this, scaleX: 1, scaleY: 1, duration: 110 });
       }
     }
+
+    if (!this.wasOnGround && onGround && time - this.spawnedAt > 80) {
+      this.setScale(1.18, 0.84);
+      this.scene.tweens.add({ targets: this, scaleX: 1, scaleY: 1, duration: 90 });
+      this.onSignalEvent?.('land', time);
+    }
+    this.wasOnGround = onGround;
 
     // Release early => shorter hop. Only cut once per jump.
     if (!input.jumpHeld && !this.jumpCutDone && this.body.velocity.y < 0) {
