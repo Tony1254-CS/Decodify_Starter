@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { AI_STAGE_ID } from '@/ai/levelGenerator';
 import { DEPTH, GAME, SCENES, viewport } from '@/config/game';
 import { audio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
@@ -25,7 +26,8 @@ export class ResultScene extends Phaser.Scene {
     const level = getLevel(data.levelId);
     const next = nextLevel(data.levelId);
     const best = save.bestFor(data.levelId);
-    const campaignClear = complete && !next;
+    const isAiStage = data.levelId === AI_STAGE_ID;
+    const campaignClear = complete && !next && !isAiStage;
     const maxCoins = level ? maxCoinsInLevel(level) : 0;
     const rank = complete ? computeLevelRank(best?.coins ?? data.coins, maxCoins) : null;
 
@@ -37,20 +39,23 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0)
       .setDepth(DEPTH.background);
 
+    const headline = campaignClear
+      ? 'CAMPAIGN COMPLETE!'
+      : complete && isAiStage
+        ? 'AI STAGE COMPLETE!'
+        : complete
+          ? 'LEVEL COMPLETE'
+          : 'GAME OVER';
+
     this.add
-      .text(
-        cx,
-        offsetY + 114,
-        campaignClear ? 'CAMPAIGN COMPLETE!' : complete ? 'LEVEL COMPLETE' : 'GAME OVER',
-        {
-          fontFamily: GAME.FONT,
-          fontSize: campaignClear ? '48px' : '54px',
-          fontStyle: 'bold',
-          color: campaignClear ? '#ffd166' : complete ? '#b7f0c8' : '#ffb4b4',
-          stroke: '#0b1220',
-          strokeThickness: 8,
-        },
-      )
+      .text(cx, offsetY + 114, headline, {
+        fontFamily: GAME.FONT,
+        fontSize: campaignClear ? '48px' : '54px',
+        fontStyle: 'bold',
+        color: campaignClear ? '#ffd166' : complete ? '#b7f0c8' : '#ffb4b4',
+        stroke: '#0b1220',
+        strokeThickness: 8,
+      })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 

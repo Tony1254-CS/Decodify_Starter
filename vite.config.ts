@@ -24,6 +24,14 @@ export default defineConfig(({ mode }) => {
           target: env.FREELLMAPI_URL || 'http://localhost:3001',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/llm/, ''),
+          configure: (proxy) => {
+            proxy.on('error', (_err, _req, res) => {
+              if ('writeHead' in res && typeof res.writeHead === 'function' && !res.headersSent) {
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ offline: true, choices: [] }));
+              }
+            });
+          },
         },
       },
     },

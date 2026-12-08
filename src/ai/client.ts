@@ -26,6 +26,7 @@ export interface AskOptions {
   /** Extra system instructions prepended to the prompt. */
   system?: string;
   temperature?: number;
+  maxTokens?: number;
 }
 
 interface ChatMessage {
@@ -56,6 +57,12 @@ export function aiConfig(): AiConfig {
  */
 export async function ask(prompt: string, options: AskOptions = {}): Promise<string | null> {
   const { baseUrl, apiKey, model } = aiConfig();
+  // In static production/preview builds without a configured endpoint, the
+  // dev-only `/llm` proxy does not exist; fall back immediately with zero 404s.
+  if (import.meta.env?.PROD && baseUrl === DEFAULT_BASE_URL) {
+    return null;
+  }
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -74,6 +81,7 @@ export async function ask(prompt: string, options: AskOptions = {}): Promise<str
         model,
         messages,
         temperature: options.temperature ?? 0.7,
+        ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
       }),
       signal: controller.signal,
     });
@@ -111,8 +119,10 @@ export async function askJson<T>(
     .replace(/\s*```$/i, '')
     .trim();
 
+  const jsonCandidate = cleaned.match(/\{[\s\S]*\}/)?.[0] ?? cleaned;
+
   try {
-    const value: unknown = JSON.parse(cleaned);
+    const value: unknown = JSON.parse(jsonCandidate);
     return guard(value) ? value : null;
   } catch {
     return null;

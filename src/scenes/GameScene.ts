@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { enrichStageWithAi } from '@/ai/dialogueDirector';
 import { DEPTH, GAME, SCENES, viewport } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
@@ -36,6 +37,8 @@ export interface WorldGroups {
 
 interface GameSceneData {
   levelId?: string;
+  aiSource?: 'ai' | 'offline';
+  aiStyle?: string;
 }
 
 /**
@@ -121,7 +124,12 @@ export class GameScene extends Phaser.Scene {
     this.setupCollisions();
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
-    this.scene.launch(SCENES.HUD, { levelId: def.id });
+    this.scene.launch(SCENES.HUD, {
+      levelId: def.id,
+      aiSource: data.aiSource,
+      aiStyle: data.aiStyle,
+      showIntro: !(savedCp && savedCp.levelId === def.id),
+    });
     this.scene.bringToTop(SCENES.HUD);
 
     bus.emit('level:started', {
@@ -131,6 +139,13 @@ export class GameScene extends Phaser.Scene {
       lives: gameState.lives,
       coins: gameState.coins,
       score: gameState.score,
+    });
+
+    const npcs = this.groups.npcs.getChildren() as Npc[];
+    enrichStageWithAi(this, def, npcs, (bossLine) => {
+      if (!this.finished && !this.dying) {
+        bus.emit('toast', { text: `Core Guardian: "${bossLine}"` });
+      }
     });
 
     this.bindKeys();

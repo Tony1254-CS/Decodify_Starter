@@ -30,6 +30,7 @@ The game must remain named **Decodify** across the title screen, browser tab (`i
 | Mute / Unmute audio              | `M`                           |
 | Restart level                    | `R`                           |
 | Unlock all levels (Level Select) | `U`                           |
+| Generate AI Bonus Stage          | `G` (on Level Select)         |
 | Tuning panel                     | `~` (backtick)                |
 | Erase saved progress             | `R` twice on the title screen |
 

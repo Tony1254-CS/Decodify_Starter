@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { AI_STAGE_ID } from '@/ai/levelGenerator';
 import { DEPTH, GAME, SCENES, viewport } from '@/config/game';
 import { audio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
@@ -7,6 +8,7 @@ import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { createAudioPill } from '@/ui/AudioToggle';
 import { TouchControls } from '@/ui/TouchControls';
+import { StageIntroBanner } from '@/ui/StageIntroBanner';
 
 /**
  * Heads-up display, running as a parallel scene above the game.
@@ -18,9 +20,14 @@ export class HudScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
+  private aiBadge?: Phaser.GameObjects.Text;
   private audioPill!: Phaser.GameObjects.Container;
   private pauseBtn!: Phaser.GameObjects.Text;
+  private toastBox!: Phaser.GameObjects.Container;
+  private toastBg!: Phaser.GameObjects.Graphics;
   private toast!: Phaser.GameObjects.Text;
+  private toastTimer?: Phaser.Time.TimerEvent;
+  private introBanner?: StageIntroBanner;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
@@ -29,8 +36,15 @@ export class HudScene extends Phaser.Scene {
     super(SCENES.HUD);
   }
 
-  create(data: { levelId?: string }): void {
+  create(data: {
+    levelId?: string;
+    aiSource?: 'ai' | 'offline';
+    aiStyle?: string;
+    showIntro?: boolean;
+  }): void {
     this.levelId = data.levelId ?? gameState.currentLevelId;
+    this.aiBadge = undefined;
+    this.introBanner = undefined;
     const level = getLevel(this.levelId);
     const { w, h, cx } = viewport(this);
 
@@ -52,15 +66,31 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
+    const isAi = this.levelId === AI_STAGE_ID;
     this.titleText = this.add
-      .text(cx, 16, level?.name ?? '', {
+      .text(cx, isAi ? 8 : 16, level?.name ?? '', {
         fontFamily: GAME.FONT,
-        fontSize: '17px',
+        fontSize: isAi ? '16px' : '17px',
         color: '#ffffff',
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.hud)
       .setShadow(0, 2, '#00000088', 3);
+
+    if (isAi) {
+      const modePart = data.aiStyle ? ` · ${data.aiStyle.toUpperCase()}` : '';
+      const badgeLabel = (data.aiSource === 'ai' ? '✦ AI ARCHITECT' : '✦ OFFLINE REMIX') + modePart;
+      this.aiBadge = this.add
+        .text(cx, 38, badgeLabel, {
+          fontFamily: GAME.MONO,
+          fontSize: '10px',
+          color: data.aiSource === 'ai' ? '#e9d5ff' : '#9fb4cc',
+          backgroundColor: data.aiSource === 'ai' ? '#2e1a4a' : '#16202e',
+          padding: { x: 8, y: 2 },
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.hud);
+    }
 
     this.livesText = this.add
       .text(w - 104, 27, '', { fontFamily: GAME.FONT, fontSize: '20px', color: '#ff8ba5' })
@@ -80,19 +110,29 @@ export class HudScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.pauseGame());
 
-    this.toast = this.add
-      .text(cx, h - 74, '', {
-        fontFamily: GAME.FONT,
-        fontSize: '16px',
-        color: '#ffffff',
-        backgroundColor: '#0b1220cc',
-        padding: { x: 14, y: 8 },
-        align: 'center',
-        wordWrap: { width: 620 },
-      })
-      .setOrigin(0.5)
+    this.toastBox = this.add
+      .container(cx, h - 54)
       .setDepth(DEPTH.hud)
       .setAlpha(0);
+    this.toastBg = this.add.graphics();
+    this.toast = this.add
+      .text(0, 0, '', {
+        fontFamily: GAME.FONT,
+        fontSize: '14px',
+        color: '#f1f5f9',
+        align: 'center',
+        wordWrap: { width: 580 },
+      })
+      .setOrigin(0.5);
+    this.toastBox.add([this.toastBg, this.toast]);
+
+    if (level && data.showIntro) {
+      this.introBanner = new StageIntroBanner(this, {
+        level,
+        aiSource: data.aiSource,
+        aiStyle: data.aiStyle,
+      });
+    }
 
     this.refreshStats();
 
@@ -114,6 +154,9 @@ export class HudScene extends Phaser.Scene {
       this.scale.off('resize', onResize);
       this.unsubscribers.forEach((off) => off());
       this.unsubscribers = [];
+      this.toastTimer?.remove(false);
+      this.introBanner?.destroy();
+      this.introBanner = undefined;
       this.touch?.destroy();
       this.touch = undefined;
     });
@@ -123,10 +166,12 @@ export class HudScene extends Phaser.Scene {
     const { w, h, cx } = viewport(this);
     this.topBar.setSize(w, 54);
     this.titleText.setX(cx);
+    this.aiBadge?.setX(cx);
     this.livesText.setX(w - 104);
     this.audioPill.setX(w - 64);
     this.pauseBtn.setX(w - 22);
-    this.toast.setPosition(cx, h - 74);
+    this.toastBox.setPosition(cx, h - 54);
+    this.introBanner?.layout();
     this.touch?.layout();
   }
 
@@ -139,20 +184,42 @@ export class HudScene extends Phaser.Scene {
   }
 
   private showToast(text: string): void {
-    this.tweens.killTweensOf(this.toast);
+    this.tweens.killTweensOf(this.toastBox);
+    this.toastTimer?.remove(false);
+    const { h } = viewport(this);
     if (!text) {
-      this.toast.setText('').setAlpha(0);
+      this.toast.setText('');
+      this.toastBg.clear();
+      this.toastBox.setAlpha(0);
       return;
     }
-    this.toast.setText(text).setAlpha(0);
+
+    this.toast.setText(text);
+    const pillW = Math.min(620, Math.max(180, this.toast.width + 36));
+    const pillH = Math.max(32, this.toast.height + 16);
+    this.toastBg.clear();
+    this.toastBg.fillStyle(0x070d18, 0.86);
+    this.toastBg.fillRoundedRect(-pillW / 2, -pillH / 2, pillW, pillH, pillH / 2);
+    this.toastBg.lineStyle(1, 0x38bdf8, 0.45);
+    this.toastBg.strokeRoundedRect(-pillW / 2, -pillH / 2, pillW, pillH, pillH / 2);
+
+    this.toastBox.setY(h - 42).setAlpha(0);
 
     this.tweens.add({
-      targets: this.toast,
+      targets: this.toastBox,
       alpha: 1,
-      duration: 180,
+      y: h - 54,
+      duration: 200,
+      ease: 'Cubic.easeOut',
       onComplete: () => {
-        this.time.delayedCall(4200, () => {
-          this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
+        this.toastTimer = this.time.delayedCall(3800, () => {
+          this.tweens.add({
+            targets: this.toastBox,
+            alpha: 0,
+            y: h - 46,
+            duration: 320,
+            ease: 'Cubic.easeIn',
+          });
         });
       },
     });

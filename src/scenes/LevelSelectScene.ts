@@ -1,14 +1,16 @@
 import Phaser from 'phaser';
+import { generateAiStage, type AiStageStyle } from '@/ai/levelGenerator';
 import { DEPTH, GAME, SCENES, viewport } from '@/config/game';
-import { resolveTheme, resolveThemeVisuals } from '@/config/theme';
+import { normalizeThemeName, resolveTheme, resolveThemeVisuals } from '@/config/theme';
 import { AUDIO, audio } from '@/core/audio';
 import { LevelSelectBackdrop, type RouteNode } from '@/core/levelSelectBackdrop';
 import { allLevels, WORLDS, type World } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { createAudioPill } from '@/ui/AudioToggle';
+import { AiArchitectModal } from '@/ui/AiArchitectModal';
 import { computeLevelRank, maxCoinsInLevel } from '@/utils/levelMastery';
-import type { LevelDef } from '@/types';
+import type { LevelDef, ThemeName } from '@/types';
 
 interface Card {
   level: LevelDef;
@@ -27,6 +29,9 @@ export class LevelSelectScene extends Phaser.Scene {
   private cards: Card[] = [];
   private selected = 0;
   private backdrop!: LevelSelectBackdrop;
+  private generatingAi = false;
+  private aiModal?: AiArchitectModal;
+  private aiStatusLabel?: Phaser.GameObjects.Text;
 
   constructor() {
     super(SCENES.LEVEL_SELECT);
@@ -34,12 +39,16 @@ export class LevelSelectScene extends Phaser.Scene {
 
   create(data?: { selected?: number }): void {
     this.cards = [];
+    this.generatingAi = false;
+    this.aiModal = undefined;
+    this.aiStatusLabel = undefined;
     audio.bindScene(this);
     audio.playMusic(this, AUDIO.musicMenu);
 
     const { w, h, cx } = viewport(this);
     this.backdrop = new LevelSelectBackdrop(this, w, h);
     createAudioPill(this, w - 72, 26);
+    this.createAiButton(w - 208, 26);
 
     // Top-left clickable Back pill
     const backBg = this.add
@@ -124,7 +133,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         cx,
         h - 22,
-        '← → ↑ ↓  Select   ·   ENTER  Play   ·   1-6  Quick Play   ·   U  Unlock All   ·   M  Mute   ·   ESC  Back',
+        '← → ↑ ↓  Select   ·   ENTER  Play   ·   1-6  Quick Play   ·   G  AI Stage   ·   U  Unlock All   ·   M  Mute   ·   ESC  Back',
         { fontFamily: GAME.MONO, fontSize: '11px', color: '#dbe7ff' },
       )
       .setOrigin(0.5)
@@ -133,25 +142,50 @@ export class LevelSelectScene extends Phaser.Scene {
     this.select(data?.selected ?? 0, false);
 
     const onResize = (): void => {
-      if (this.scene.isActive(SCENES.LEVEL_SELECT)) {
+      if (this.scene.isActive(SCENES.LEVEL_SELECT) && !this.generatingAi) {
         this.scene.restart({ selected: this.selected });
       }
     };
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => this.scale.off('resize', onResize));
 
-    this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
-    this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
-    this.input.keyboard?.on('keydown-UP', () => this.moveRow(-1));
-    this.input.keyboard?.on('keydown-DOWN', () => this.moveRow(1));
-    this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
-    this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
+    this.input.keyboard?.on('keydown-LEFT', () => {
+      if (this.aiModal) this.aiModal.cycleTheme(-1);
+      else this.move(-1);
+    });
+    this.input.keyboard?.on('keydown-RIGHT', () => {
+      if (this.aiModal) this.aiModal.cycleTheme(1);
+      else this.move(1);
+    });
+    this.input.keyboard?.on('keydown-UP', () => {
+      if (!this.aiModal) this.moveRow(-1);
+    });
+    this.input.keyboard?.on('keydown-DOWN', () => {
+      if (!this.aiModal) this.moveRow(1);
+    });
+    this.input.keyboard?.on('keydown-ENTER', () => {
+      if (this.aiModal) void this.launchAiStage(this.aiModal.theme, 'speedrun');
+      else this.startSelected();
+    });
+    this.input.keyboard?.on('keydown-SPACE', () => {
+      if (!this.aiModal) this.startSelected();
+    });
+    this.input.keyboard?.on('keydown-G', () => {
+      if (this.aiModal) this.closeAiPicker();
+      else this.openAiPicker();
+    });
     this.input.keyboard?.on('keydown-U', () => {
+      if (this.aiModal || this.generatingAi) return;
       audio.playUiConfirm(this);
       save.unlockAll(levels.map((l) => l.id));
       this.scene.restart({ selected: this.selected });
     });
     this.input.keyboard?.on('keydown-ESC', () => {
+      if (this.aiModal) {
+        audio.playUiMove(this);
+        this.closeAiPicker();
+        return;
+      }
       audio.playUiMove(this);
       this.scene.start(SCENES.TITLE);
     });
@@ -159,6 +193,11 @@ export class LevelSelectScene extends Phaser.Scene {
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;
       const index = Number(match[1]) - 1;
+      if (this.aiModal) {
+        const style = this.aiModal.styleForDigit(index);
+        if (style) void this.launchAiStage(this.aiModal.theme, style);
+        return;
+      }
       if (index < this.cards.length) {
         this.select(index);
         this.startSelected();
@@ -282,7 +321,7 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private select(index: number, playSound = true): void {
-    if (this.cards.length === 0) return;
+    if (this.cards.length === 0 || this.generatingAi) return;
     const next = (index + this.cards.length) % this.cards.length;
     if (playSound && next !== this.selected) {
       audio.playUiMove(this);
@@ -333,7 +372,95 @@ export class LevelSelectScene extends Phaser.Scene {
     this.select(best.i);
   }
 
+  private createAiButton(x: number, y: number): void {
+    const bg = this.add.rectangle(0, 0, 134, 26, 0x1b1636, 0.92).setStrokeStyle(1.5, 0xa855f7, 0.7);
+    const label = this.add
+      .text(0, 0, '✦ AI STAGE (G)', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: '#e9d5ff',
+      })
+      .setOrigin(0.5);
+
+    this.aiStatusLabel = label;
+
+    const pill = this.add
+      .container(x, y, [bg, label])
+      .setSize(134, 26)
+      .setDepth(DEPTH.hud)
+      .setInteractive({ useHandCursor: true });
+
+    pill.on('pointerover', () => {
+      if (this.generatingAi) return;
+      bg.setFillStyle(0x2a2054, 0.98);
+      audio.playUiMove(this);
+    });
+    pill.on('pointerout', () => {
+      if (!this.generatingAi) bg.setFillStyle(0x1b1636, 0.92);
+    });
+    pill.on('pointerdown', () => {
+      if (this.generatingAi) return;
+      if (this.aiModal) this.closeAiPicker();
+      else this.openAiPicker();
+    });
+  }
+
+  private openAiPicker(): void {
+    if (this.aiModal || this.generatingAi) return;
+    audio.playUiMove(this);
+
+    const initialTheme = normalizeThemeName(this.cards[this.selected]?.level.theme);
+    this.aiModal = new AiArchitectModal(this, {
+      initialTheme,
+      onThemeChange: (theme) => this.backdrop.setTheme(theme),
+      onSelect: (theme, style) => void this.launchAiStage(theme, style),
+      onClose: () => this.closeAiPicker(),
+    });
+  }
+
+  private closeAiPicker(): void {
+    this.aiModal?.destroy();
+    this.aiModal = undefined;
+    const selectedCard = this.cards[this.selected];
+    if (selectedCard) this.backdrop.setTheme(selectedCard.level.theme);
+  }
+
+  private async launchAiStage(theme: ThemeName, style: AiStageStyle = 'speedrun'): Promise<void> {
+    if (this.generatingAi) return;
+    this.closeAiPicker();
+    this.generatingAi = true;
+    audio.playUiConfirm(this);
+
+    this.backdrop.setTheme(theme);
+    this.aiStatusLabel?.setText('✦ BUILDING...').setColor('#ffd166');
+
+    const { cx, cy } = viewport(this);
+    const modalBg = this.add
+      .rectangle(cx, cy, 430, 78, 0x0b1220, 0.96)
+      .setStrokeStyle(2, 0xa855f7, 0.85)
+      .setDepth(DEPTH.overlay + 5);
+    const modalText = this.add
+      .text(cx, cy, `✦ Synthesizing ${theme.toUpperCase()} · ${style.toUpperCase()}...`, {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: '#e9d5ff',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay + 6);
+
+    const { level, source } = await generateAiStage(theme, style);
+
+    if (!this.scene.isActive(SCENES.LEVEL_SELECT)) return;
+    modalBg.destroy();
+    modalText.destroy();
+    this.generatingAi = false;
+
+    gameState.startRun(level.id);
+    this.scene.start(SCENES.GAME, { levelId: level.id, aiSource: source, aiStyle: style });
+  }
+
   private startSelected(): void {
+    if (this.generatingAi) return;
     const card = this.cards[this.selected];
     if (!card) return;
 

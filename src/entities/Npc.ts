@@ -24,6 +24,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   private lines: string[];
   private lineIndex = 0;
   private nextTalkAt = 0;
+  private aiPowered = false;
   private bubble?: Phaser.GameObjects.Text;
   private label: Phaser.GameObjects.Text;
 
@@ -60,10 +61,14 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
    * Use this for dynamic dialogue: give the NPC fallback lines in level JSON,
    * then swap in generated lines when (and if) they arrive. See docs/AI.md.
    */
-  setLines(lines: string[]): void {
+  setLines(lines: string[], aiPowered = false): void {
     if (lines.length === 0) return;
     this.lines = lines;
     this.lineIndex = 0;
+    this.aiPowered = aiPowered;
+    if (aiPowered && this.label.scene) {
+      this.label.setText(`${this.npcName} ✦ AI`).setColor('#e9d5ff');
+    }
   }
 
   /** Show the next line. Ignored if the player is still reading. */
@@ -74,7 +79,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     const line = this.lines[this.lineIndex % this.lines.length];
     this.lineIndex += 1;
     audio.playNpc(this.scene);
-    this.showBubble(line);
+    this.showBubble(this.aiPowered ? `[AI] ${line}` : line);
   }
 
   private showBubble(line: string): void {
@@ -84,11 +89,11 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
       .text(this.x, this.y - 24, line, {
         fontFamily: GAME.FONT,
         fontSize: '12px',
-        color: '#0d1117',
-        backgroundColor: '#f4f8ff',
+        color: this.aiPowered ? '#1e1038' : '#0d1117',
+        backgroundColor: this.aiPowered ? '#efe7ff' : '#f4f8ff',
         padding: { x: 8, y: 6 },
         align: 'center',
-        wordWrap: { width: 200 },
+        wordWrap: { width: 220 },
       })
       .setOrigin(0.5, 1)
       .setDepth(DEPTH.npcs + 1)
