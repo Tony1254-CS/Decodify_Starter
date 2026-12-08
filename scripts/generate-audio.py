@@ -583,6 +583,48 @@ def gen_telegraph() -> list[float]:
     return normalize(apply_fade(out, 0.002, 0.025), 0.65)
 
 
+def gen_boss_hit() -> list[float]:
+    dur = 0.32
+    n = int(dur * SAMPLE_RATE)
+    out = [0.0] * n
+    p_sub = 0.0
+    p_ring = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        f_sub = 220.0 * math.exp(-t * 14.0) + 55.0
+        f_ring = 520.0 * (1.0 - 0.35 * (t / dur))
+        p_sub += 2.0 * math.pi * f_sub / SAMPLE_RATE
+        p_ring += 2.0 * math.pi * f_ring / SAMPLE_RATE
+        hit = math.sin(p_sub) * math.exp(-t * 11.0)
+        ring = (math.sin(p_ring) + 0.35 * math.sin(1.5 * p_ring)) * math.exp(-t * 15.0) * 0.55
+        out[i] = soft_clip(hit + ring, 1.35)
+    out = lowpass_one_pole(out, 3600.0)
+    out = add_simple_reverb_mono(out, wet=0.22, decay=0.4)
+    return normalize(apply_fade(out, 0.002, 0.04), 0.86)
+
+
+def gen_boss_defeat() -> list[float]:
+    dur = 1.05
+    n = int(dur * SAMPLE_RATE)
+    out = [0.0] * n
+    p_boom = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        f_boom = 180.0 * math.exp(-t * 6.0) + 42.0
+        p_boom += 2.0 * math.pi * f_boom / SAMPLE_RATE
+        out[i] += math.sin(p_boom) * math.exp(-t * 4.5) * 0.75
+    for start_t, midi in [(0.14, 67), (0.24, 72), (0.34, 76), (0.45, 79), (0.58, 84)]:
+        f = midi_to_hz(midi)
+        s_idx = int(start_t * SAMPLE_RATE)
+        for i in range(s_idx, n):
+            t = (i - s_idx) / SAMPLE_RATE
+            env = math.sin(min(1.0, t / 0.006) * math.pi * 0.5) * math.exp(-t * 5.2)
+            out[i] += (0.72 * math.sin(2.0 * math.pi * f * t) + 0.22 * math.sin(4.0 * math.pi * f * t)) * env * 0.45
+    out = lowpass_one_pole(out, 5200.0)
+    out = add_simple_reverb_mono(out, wet=0.30, decay=0.5)
+    return normalize(apply_fade(out, 0.003, 0.10), 0.86)
+
+
 # ----------------------------------------------------------------------- MUSIC
 
 
@@ -832,6 +874,99 @@ def gen_music_dusk() -> tuple[list[float], list[float]]:
     return normalize_stereo(left, right, 0.74)
 
 
+def gen_music_cyber() -> tuple[list[float], list[float]]:
+    bpm = 114.0
+    beat = 60.0 / bpm
+    bars = 8
+    total_beats = bars * 4
+    dur = total_beats * beat
+    n = int(round(dur * SAMPLE_RATE))
+    left = [0.0] * n
+    right = [0.0] * n
+
+    # Energetic futuristic Em9 -> Cmaj7 -> D6 -> Bm7 progression
+    prog = [
+        (0, 40, [59, 64, 67, 71]),
+        (8, 36, [60, 64, 67, 71]),
+        (16, 38, [62, 66, 69, 71]),
+        (24, 35, [59, 62, 66, 69]),
+    ]
+    for b0, bass_n, chord in prog:
+        for i, m in enumerate(chord):
+            add_stereo_note(left, right, b0 * beat, 7.6 * beat, m, 0.09, pan=(-0.35 + i * 0.24), voice="pad")
+        # Driving 8th-note synth bass
+        for step in range(16):
+            oct_off = 12 if step % 4 == 2 else 0
+            add_stereo_note(left, right, (b0 + step * 0.5) * beat, 0.42 * beat, bass_n + oct_off, 0.19, pan=0.0, voice="bass")
+        # Crisp cyber arpeggio
+        for step in range(16):
+            m = chord[step % len(chord)] + 12
+            pan = -0.3 + 0.6 * ((step % 4) / 3.0)
+            add_stereo_note(left, right, (b0 + step * 0.5) * beat, 0.55 * beat, m, 0.10, pan=pan, voice="bell")
+
+    lead = [
+        (0.0, 83, 1.0), (1.0, 86, 0.8), (2.0, 88, 1.4), (4.0, 86, 1.0), (5.5, 83, 1.5),
+        (8.0, 84, 1.0), (9.0, 88, 0.8), (10.0, 91, 1.4), (12.0, 88, 1.0), (13.5, 84, 1.5),
+        (16.0, 86, 1.0), (17.0, 90, 0.8), (18.0, 93, 1.4), (20.0, 90, 1.0), (21.5, 86, 1.5),
+        (24.0, 83, 1.2), (26.0, 86, 1.0), (27.5, 83, 1.2), (29.5, 79, 1.8),
+    ]
+    for b_pos, midi, len_b in lead:
+        add_stereo_note(left, right, b_pos * beat, len_b * beat, midi, 0.13, pan=0.14, voice="epiano")
+
+    for b in range(total_beats):
+        add_soft_drum(left, right, b * beat, "kick", 0.19 if b % 2 == 0 else 0.12)
+        add_soft_drum(left, right, (b + 0.5) * beat, "shaker", 0.055)
+
+    left, right = add_stereo_delay(left, right, 0.5 * beat, 0.75 * beat, feedback=0.25, wet=0.22, wrap=True)
+    left, right = lowpass_stereo(left, right, 6800.0)
+    return normalize_stereo(left, right, 0.76)
+
+
+def gen_music_core() -> tuple[list[float], list[float]]:
+    bpm = 122.0
+    beat = 60.0 / bpm
+    bars = 8
+    total_beats = bars * 4
+    dur = total_beats * beat
+    n = int(round(dur * SAMPLE_RATE))
+    left = [0.0] * n
+    right = [0.0] * n
+
+    # Dramatic minor finale: Dm9 -> Bbmaj7 -> Gm9 -> A7sus4
+    prog = [
+        (0, 38, [57, 62, 65, 69]),
+        (8, 34, [58, 62, 65, 69]),
+        (16, 43, [58, 62, 67, 70]),
+        (24, 45, [57, 62, 64, 69]),
+    ]
+    for b0, bass_n, chord in prog:
+        for i, m in enumerate(chord):
+            add_stereo_note(left, right, b0 * beat, 7.6 * beat, m, 0.10, pan=(-0.38 + i * 0.25), voice="pad")
+        for step in range(16):
+            oct_off = 12 if step % 2 == 1 else 0
+            add_stereo_note(left, right, (b0 + step * 0.5) * beat, 0.38 * beat, bass_n + oct_off, 0.21, pan=0.0, voice="bass")
+        for step in range(16):
+            m = chord[(step * 3) % len(chord)] + 12
+            add_stereo_note(left, right, (b0 + step * 0.5) * beat, 0.45 * beat, m, 0.105, pan=-0.25 if step % 2 == 0 else 0.25, voice="bell")
+
+    lead = [
+        (0.0, 81, 1.2), (1.5, 86, 1.2), (3.0, 84, 1.0), (4.5, 81, 1.5), (6.5, 79, 1.2),
+        (8.0, 82, 1.2), (9.5, 86, 1.2), (11.0, 89, 1.2), (13.0, 86, 1.8),
+        (16.0, 82, 1.2), (17.5, 86, 1.2), (19.0, 87, 1.2), (21.0, 86, 1.8),
+        (24.0, 84, 1.5), (26.0, 81, 1.5), (28.0, 86, 2.0), (30.5, 88, 1.2),
+    ]
+    for b_pos, midi, len_b in lead:
+        add_stereo_note(left, right, b_pos * beat, len_b * beat, midi, 0.145, pan=0.1, voice="epiano")
+
+    for b in range(total_beats):
+        add_soft_drum(left, right, b * beat, "kick", 0.21)
+        add_soft_drum(left, right, (b + 0.5) * beat, "shaker", 0.06)
+
+    left, right = add_stereo_delay(left, right, 0.5 * beat, 0.75 * beat, feedback=0.26, wet=0.22, wrap=True)
+    left, right = lowpass_stereo(left, right, 6800.0)
+    return normalize_stereo(left, right, 0.77)
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -855,6 +990,8 @@ def main() -> None:
         "shard.wav": gen_shard(),
         "checkpoint.wav": gen_checkpoint(),
         "telegraph.wav": gen_telegraph(),
+        "boss-hit.wav": gen_boss_hit(),
+        "boss-defeat.wav": gen_boss_defeat(),
     }
 
     for name, samples in sfx_specs.items():
@@ -865,6 +1002,8 @@ def main() -> None:
         "music-menu": gen_music_menu(),
         "music-meadow": gen_music_meadow(),
         "music-dusk": gen_music_dusk(),
+        "music-cyber": gen_music_cyber(),
+        "music-core": gen_music_core(),
     }
 
     with tempfile.TemporaryDirectory() as tmp:

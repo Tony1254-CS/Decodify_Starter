@@ -47,6 +47,17 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
     8,
     -1,
   );
+
+  create(
+    scene,
+    'guardian-pulse',
+    [
+      { key: TEX.guardian, frame: 0 },
+      { key: TEX.guardian, frame: 1 },
+    ],
+    6,
+    -1,
+  );
 }
 
 function create(

@@ -6,6 +6,7 @@ import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { ChargerBeetle } from '@/entities/enemies/ChargerBeetle';
+import { CoreGuardian } from '@/entities/enemies/CoreGuardian';
 import { HoverDrone } from '@/entities/enemies/HoverDrone';
 import { Walker } from '@/entities/enemies/Walker';
 
@@ -59,6 +60,12 @@ registerEntity('enemy.drone', (scene, spec) => {
 });
 
 registerEntity('enemy.charger', (scene, spec) => new ChargerBeetle(scene, spec.x, spec.y));
+
+registerEntity('enemy.guardian', (scene, spec) => {
+  return new CoreGuardian(scene, spec.x, spec.y, {
+    range: typeof spec.range === 'number' ? spec.range : undefined,
+  });
+});
 
 registerEntity('collectible.shard', (scene, spec) => {
   const bonus = typeof spec.points === 'number' ? spec.points : 50;

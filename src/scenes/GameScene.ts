@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH, GAME, SCENES } from '@/config/game';
+import { DEPTH, GAME, SCENES, viewport } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
@@ -82,7 +82,17 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.gravity.y = TUNING.gravity;
 
     const theme = resolveTheme(def.theme);
-    createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE);
+    createBackground(this, theme, (def.map[0]?.length ?? 0) * GAME.TILE_SIZE, def.theme);
+
+    const onResize = (): void => this.updateCameraBounds();
+    this.scale.on('resize', onResize);
+
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', onResize);
+      this.scene.stop(SCENES.HUD);
+      this.tuning?.destroy();
+      this.tuning = undefined;
+    });
 
     this.groups = {
       coins: this.physics.add.group({ allowGravity: false }),
@@ -121,12 +131,6 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.bindKeys();
-
-    this.events.once('shutdown', () => {
-      this.scene.stop(SCENES.HUD);
-      this.tuning?.destroy();
-      this.tuning = undefined;
-    });
   }
 
   override update(time: number, delta: number): void {
@@ -148,10 +152,19 @@ export class GameScene extends Phaser.Scene {
 
   private setupCamera(): void {
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, this.level.widthPx, Math.max(this.level.heightPx, GAME.HEIGHT));
+    this.updateCameraBounds();
     cam.startFollow(this.player, true, 0.14, 0.14);
     cam.setDeadzone(150, 90);
     cam.fadeIn(220, 0, 0, 0);
+  }
+
+  private updateCameraBounds(): void {
+    if (!this.level) return;
+    const { w, h } = viewport(this);
+    const boundsW = Math.max(this.level.widthPx, w);
+    const boundsH = Math.max(this.level.heightPx, h);
+    const topY = this.level.heightPx < h ? -(h - this.level.heightPx) : 0;
+    this.cameras.main.setBounds(0, topY, boundsW, boundsH);
   }
 
   private setupCollisions(): void {
@@ -218,19 +231,24 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleEnemy(enemy: Enemy): void {
-    if (!enemy.alive) return;
+    if (!enemy.alive || enemy.isInvulnerable(this.time.now)) return;
 
     const player = this.player;
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
 
     if (stomping) {
-      enemy.kill();
       player.bounce();
-      gameState.addScore(enemy.points);
-      audio.playStomp(this, this.stompCombo);
-      this.stompCombo += 1;
-      this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
-      this.cameras.main.shake(70, 0.0035);
+      const defeated = enemy.onStomp();
+      if (defeated) {
+        gameState.addScore(enemy.points);
+        audio.playStomp(this, this.stompCombo);
+        this.stompCombo += 1;
+        this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
+        this.cameras.main.shake(70, 0.0035);
+      } else {
+        this.burst(enemy.x, enemy.y, 0xffd166, 12);
+        this.cameras.main.shake(95, 0.006);
+      }
       return;
     }
 

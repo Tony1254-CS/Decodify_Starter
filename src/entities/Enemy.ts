@@ -32,6 +32,17 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
 
   protected abstract tick(time: number, delta: number): void;
 
+  /** True while temporarily staggered/invulnerable (used by multi-HP bosses). */
+  isInvulnerable(_time: number): boolean {
+    return false;
+  }
+
+  /** Called on stomp. Return true if defeated, false if it survived. */
+  onStomp(): boolean {
+    this.kill();
+    return true;
+  }
+
   /** Stomped: flatten, fade, then remove. */
   kill(): void {
     if (!this.alive) return;

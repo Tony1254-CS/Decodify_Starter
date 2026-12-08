@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH, GAME } from '@/config/game';
+import { DEPTH, GAME, viewport } from '@/config/game';
 import {
   TUNING,
   TUNING_KEYS,
@@ -24,12 +24,15 @@ export class TuningPanel {
   private text: Phaser.GameObjects.Text;
   private index = 0;
   private open = false;
+  private readonly panelWidth = 460;
+  private readonly panelHeight = 410;
 
   constructor(private scene: Phaser.Scene) {
-    const width = 460;
-    const height = 410;
-    const x = GAME.WIDTH - width / 2 - 16;
-    const y = height / 2 + 16;
+    const width = this.panelWidth;
+    const height = this.panelHeight;
+    const { w } = viewport(scene);
+    const x = w - width / 2 - 16;
+    const y = height / 2 + 64;
 
     const bg = scene.add
       .rectangle(0, 0, width, height, 0x0b1220, 0.9)
@@ -49,8 +52,14 @@ export class TuningPanel {
       .setVisible(false);
 
     scene.input.keyboard?.on('keydown', this.onKey);
+    scene.scale.on('resize', this.onResize);
     this.refresh();
   }
+
+  private onResize = (): void => {
+    const { w } = viewport(this.scene);
+    this.container.setX(w - this.panelWidth / 2 - 16);
+  };
 
   toggle(): boolean {
     this.open = !this.open;
@@ -65,6 +74,7 @@ export class TuningPanel {
 
   destroy(): void {
     this.scene.input.keyboard?.off('keydown', this.onKey);
+    this.scene.scale.off('resize', this.onResize);
     this.container.destroy();
   }
 

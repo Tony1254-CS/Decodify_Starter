@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH, GAME, SCENES } from '@/config/game';
+import { DEPTH, GAME, SCENES, viewport } from '@/config/game';
 import { audio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { audioSettings } from '@/systems/AudioSettings';
@@ -20,14 +20,17 @@ export class PauseScene extends Phaser.Scene {
     input.clearTransient();
     audio.bindScene(this);
 
+    const { w, h, cx, cy } = viewport(this);
+    const offsetY = cy - GAME.HEIGHT / 2;
+
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.72)
+      .rectangle(0, 0, w, h, 0x05080d, 0.72)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.overlay - 1);
 
     this.add
-      .text(GAME.WIDTH / 2, 86, 'PAUSED', {
+      .text(cx, offsetY + 86, 'PAUSED', {
         fontFamily: GAME.FONT,
         fontSize: '50px',
         fontStyle: 'bold',
@@ -38,30 +41,36 @@ export class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    new Button(this, GAME.WIDTH / 2, 166, 'Resume', {
+    new Button(this, cx, offsetY + 166, 'Resume', {
       height: 42,
       primary: true,
       onClick: () => this.resume(),
     });
-    new Button(this, GAME.WIDTH / 2, 218, 'Restart level', {
+    new Button(this, cx, offsetY + 218, 'Restart level', {
       height: 42,
       onClick: () => this.restart(),
     });
-    new Button(this, GAME.WIDTH / 2, 270, 'Quit to level select', {
+    new Button(this, cx, offsetY + 270, 'Quit to level select', {
       height: 42,
       onClick: () => this.quit(),
     });
 
-    this.createAudioMixer(GAME.WIDTH / 2, 382);
+    this.createAudioMixer(cx, offsetY + 382);
 
     this.add
-      .text(GAME.WIDTH / 2, 496, 'ESC / P  resume      R  restart      M  mute      Q  quit', {
+      .text(cx, h - 44, 'ESC / P  resume      R  restart      M  mute      Q  quit', {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#c9d6e8',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
+
+    const onResize = (): void => {
+      if (this.scene.isActive(SCENES.PAUSE)) this.scene.restart({ levelId: this.levelId });
+    };
+    this.scale.on('resize', onResize);
+    this.events.once('shutdown', () => this.scale.off('resize', onResize));
 
     this.input.keyboard?.on('keydown-ESC', () => this.resume());
     this.input.keyboard?.on('keydown-P', () => this.resume());

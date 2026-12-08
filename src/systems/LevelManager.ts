@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
+import { normalizeThemeName } from '@/config/theme';
 import { createEntity } from '@/core/Registry';
-import { TEX } from '@/core/textures';
+import { themedTileKeys } from '@/core/textures';
 import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
@@ -35,11 +36,13 @@ export class LevelManager {
 
   private solidGrid = new Set<string>();
   private spawned: Phaser.GameObjects.GameObject[] = [];
+  private readonly themeName: ReturnType<typeof normalizeThemeName>;
 
   constructor(
     private scene: GameScene,
     private def: LevelDef,
   ) {
+    this.themeName = normalizeThemeName(def.theme);
     this.tileSize = def.tileSize ?? GAME.TILE_SIZE;
     this.widthTiles = levelWidth(def);
     this.heightTiles = levelHeight(def);
@@ -78,6 +81,7 @@ export class LevelManager {
   }
 
   private buildTiles(): void {
+    const tileKeys = themedTileKeys(this.themeName);
     for (let y = 0; y < this.heightTiles; y++) {
       for (let x = 0; x < this.widthTiles; x++) {
         const kind = this.kindAt(x, y);
@@ -91,12 +95,12 @@ export class LevelManager {
             this.solidGrid.add(`${x},${y}`);
             const exposedTop = this.kindAt(x, y - 1) !== 'solid';
             this.scene.add
-              .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
+              .image(px, py, exposedTop ? tileKeys.top : tileKeys.fill)
               .setDepth(DEPTH.tiles);
             break;
           }
           case 'oneway':
-            this.scene.add.image(px, py, TEX.tileOneway).setDepth(DEPTH.oneway);
+            this.scene.add.image(px, py, tileKeys.oneway).setDepth(DEPTH.oneway);
             break;
           case 'spike':
             this.spawned.push(new Spikes(this.scene, px, py));

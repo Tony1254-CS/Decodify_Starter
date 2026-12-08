@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DEPTH, GAME, SCENES } from '@/config/game';
+import { DEPTH, GAME, SCENES, viewport } from '@/config/game';
 import { audio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
@@ -10,14 +10,16 @@ import { TouchControls } from '@/ui/TouchControls';
 
 /**
  * Heads-up display, running as a parallel scene above the game.
- *
- * It listens to the event bus rather than reaching into GameScene. That keeps
- * the HUD replaceable: delete this file and the game still runs.
+ * Adapts to `Phaser.Scale.EXPAND` viewports on creation and window resize.
  */
 export class HudScene extends Phaser.Scene {
+  private topBar!: Phaser.GameObjects.Rectangle;
+  private titleText!: Phaser.GameObjects.Text;
   private coinsText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
+  private audioPill!: Phaser.GameObjects.Container;
+  private pauseBtn!: Phaser.GameObjects.Text;
   private toast!: Phaser.GameObjects.Text;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
@@ -30,9 +32,10 @@ export class HudScene extends Phaser.Scene {
   create(data: { levelId?: string }): void {
     this.levelId = data.levelId ?? gameState.currentLevelId;
     const level = getLevel(this.levelId);
+    const { w, h, cx } = viewport(this);
 
-    this.add
-      .rectangle(0, 0, GAME.WIDTH, 54, 0x0b1220, 0.5)
+    this.topBar = this.add
+      .rectangle(0, 0, w, 54, 0x0b1220, 0.5)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
@@ -49,8 +52,8 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
-    this.add
-      .text(GAME.WIDTH / 2, 16, level?.name ?? '', {
+    this.titleText = this.add
+      .text(cx, 16, level?.name ?? '', {
         fontFamily: GAME.FONT,
         fontSize: '17px',
         color: '#ffffff',
@@ -60,14 +63,14 @@ export class HudScene extends Phaser.Scene {
       .setShadow(0, 2, '#00000088', 3);
 
     this.livesText = this.add
-      .text(GAME.WIDTH - 104, 27, '', { fontFamily: GAME.FONT, fontSize: '20px', color: '#ff8ba5' })
+      .text(w - 104, 27, '', { fontFamily: GAME.FONT, fontSize: '20px', color: '#ff8ba5' })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
 
-    createAudioPill(this, GAME.WIDTH - 64, 27, { compact: true });
+    this.audioPill = createAudioPill(this, w - 64, 27, { compact: true });
 
-    this.add
-      .text(GAME.WIDTH - 22, 27, '❚❚', {
+    this.pauseBtn = this.add
+      .text(w - 22, 27, '❚❚', {
         fontFamily: GAME.MONO,
         fontSize: '16px',
         color: '#ffffff',
@@ -78,7 +81,7 @@ export class HudScene extends Phaser.Scene {
       .on('pointerdown', () => this.pauseGame());
 
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 74, '', {
+      .text(cx, h - 74, '', {
         fontFamily: GAME.FONT,
         fontSize: '16px',
         color: '#ffffff',
@@ -108,12 +111,27 @@ export class HudScene extends Phaser.Scene {
       this.touch = new TouchControls(this);
     }
 
+    const onResize = (): void => this.layout();
+    this.scale.on('resize', onResize);
+
     this.events.once('shutdown', () => {
+      this.scale.off('resize', onResize);
       this.unsubscribers.forEach((off) => off());
       this.unsubscribers = [];
       this.touch?.destroy();
       this.touch = undefined;
     });
+  }
+
+  private layout(): void {
+    const { w, h, cx } = viewport(this);
+    this.topBar.setSize(w, 54);
+    this.titleText.setX(cx);
+    this.livesText.setX(w - 104);
+    this.audioPill.setX(w - 64);
+    this.pauseBtn.setX(w - 22);
+    this.toast.setPosition(cx, h - 74);
+    this.touch?.layout();
   }
 
   private refreshStats(): void {

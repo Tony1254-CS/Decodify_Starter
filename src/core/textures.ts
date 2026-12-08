@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { THEME_VISUALS } from '@/config/theme';
 import { seededRandom } from '@/utils/math';
+import type { ThemeName } from '@/types';
 
 /**
  * All art in the starter is **generated at runtime** with the canvas API.
@@ -18,6 +20,7 @@ export const TEX = {
   walker: 'walker',
   drone: 'drone',
   charger: 'charger',
+  guardian: 'guardian',
   npc: 'npc',
   coin: 'coin',
   shard: 'shard',
@@ -31,6 +34,21 @@ export const TEX = {
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
 } as const;
+
+export function themedTileKeys(theme: ThemeName): {
+  top: string;
+  fill: string;
+  oneway: string;
+} {
+  if (theme === 'meadow') {
+    return { top: TEX.tileGrass, fill: TEX.tileDirt, oneway: TEX.tileOneway };
+  }
+  return {
+    top: `tile-top-${theme}`,
+    fill: `tile-fill-${theme}`,
+    oneway: `tile-oneway-${theme}`,
+  };
+}
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
 export const HERO_FRAME_SIZE = 32;
@@ -73,16 +91,16 @@ function circle(ctx: Ctx, x: number, y: number, r: number): void {
 
 /* ------------------------------------------------------------------ tiles */
 
-function drawDirt(ctx: Ctx): void {
-  ctx.fillStyle = '#7a5230';
+function drawThemedFill(ctx: Ctx, fillColor: string): void {
+  ctx.fillStyle = fillColor;
   ctx.fillRect(0, 0, 32, 32);
 
   // subtle banding so large ground masses do not look flat
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.10)';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
   ctx.fillRect(0, 22, 32, 10);
 
   const rand = seededRandom(7);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
   for (let i = 0; i < 9; i++) {
     ctx.fillRect(Math.floor(rand() * 28), 10 + Math.floor(rand() * 20), 3, 2);
   }
@@ -91,23 +109,22 @@ function drawDirt(ctx: Ctx): void {
     ctx.fillRect(Math.floor(rand() * 28), 4 + Math.floor(rand() * 16), 2, 2);
   }
 
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
   ctx.lineWidth = 1;
   ctx.strokeRect(0.5, 0.5, 31, 31);
 }
 
-function drawGrassTop(ctx: Ctx): void {
-  drawDirt(ctx);
+function drawThemedTop(ctx: Ctx, fillColor: string, topColor: string, hiColor: string): void {
+  drawThemedFill(ctx, fillColor);
 
-  ctx.fillStyle = '#4fae56';
+  ctx.fillStyle = topColor;
   ctx.fillRect(0, 0, 32, 9);
-  ctx.fillStyle = '#6fd272';
-  ctx.fillRect(0, 0, 32, 4);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+  ctx.fillStyle = hiColor;
+  ctx.fillRect(0, 0, 32, 3);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
   ctx.fillRect(0, 9, 32, 2);
 
-  // little blades poking down into the dirt
-  ctx.fillStyle = '#4fae56';
+  ctx.fillStyle = topColor;
   for (let i = 0; i < 4; i++) {
     const x = 3 + i * 8;
     ctx.fillRect(x, 9, 3, 3);
@@ -115,18 +132,34 @@ function drawGrassTop(ctx: Ctx): void {
   }
 }
 
-function drawOneway(ctx: Ctx): void {
+function drawThemedOneway(ctx: Ctx, baseColor: string, hiColor: string): void {
   ctx.clearRect(0, 0, 32, 32);
-  ctx.fillStyle = '#c98a4b';
+  ctx.fillStyle = baseColor;
   ctx.fillRect(0, 6, 32, 8);
-  ctx.fillStyle = '#e8ab63';
+  ctx.fillStyle = hiColor;
   ctx.fillRect(0, 6, 32, 3);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
   ctx.fillRect(0, 12, 32, 2);
-  // a hint of support so the platform reads as solid
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
   ctx.fillRect(6, 14, 3, 4);
   ctx.fillRect(23, 14, 3, 4);
+}
+
+function drawDirt(ctx: Ctx): void {
+  drawThemedFill(ctx, THEME_VISUALS.meadow.tileFill);
+}
+
+function drawGrassTop(ctx: Ctx): void {
+  drawThemedTop(
+    ctx,
+    THEME_VISUALS.meadow.tileFill,
+    THEME_VISUALS.meadow.tileTop,
+    THEME_VISUALS.meadow.tileTopHi,
+  );
+}
+
+function drawOneway(ctx: Ctx): void {
+  drawThemedOneway(ctx, THEME_VISUALS.meadow.tileOneWay, THEME_VISUALS.meadow.tileOneWayHi);
 }
 
 function drawSpike(ctx: Ctx): void {
@@ -466,6 +499,59 @@ function drawCheckpoint(ctx: Ctx): void {
   frame(32, true);
 }
 
+function drawGuardian(ctx: Ctx): void {
+  // two 48×48 frames: armored reactor sentinel mini-boss
+  ctx.clearRect(0, 0, 96, 48);
+  const frame = (ox: number, bob: number, coreR: number) => {
+    // crown horns
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.moveTo(ox + 12, 14 + bob);
+    ctx.lineTo(ox + 6, 4 + bob);
+    ctx.lineTo(ox + 18, 11 + bob);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(ox + 36, 14 + bob);
+    ctx.lineTo(ox + 42, 4 + bob);
+    ctx.lineTo(ox + 30, 11 + bob);
+    ctx.closePath();
+    ctx.fill();
+
+    // armored chassis
+    ctx.fillStyle = '#381326';
+    rounded(ctx, ox + 7, 10 + bob, 34, 29, 10);
+    ctx.fill();
+    ctx.fillStyle = '#7a1d35';
+    rounded(ctx, ox + 9, 12 + bob, 30, 24, 8);
+    ctx.fill();
+    ctx.fillStyle = '#b9314f';
+    rounded(ctx, ox + 11, 13 + bob, 26, 10, 6);
+    ctx.fill();
+
+    // glowing reactor core eye
+    ctx.fillStyle = '#140812';
+    circle(ctx, ox + 24, 24 + bob, 8);
+    ctx.fill();
+    ctx.fillStyle = '#ff5c7c';
+    circle(ctx, ox + 24, 24 + bob, coreR);
+    ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    circle(ctx, ox + 24, 24 + bob, coreR * 0.5);
+    ctx.fill();
+
+    // heavy treads
+    ctx.fillStyle = '#24121d';
+    rounded(ctx, ox + 9, 38, 12, 7, 3);
+    ctx.fill();
+    rounded(ctx, ox + 27, 38, 12, 7, 3);
+    ctx.fill();
+  };
+  frame(0, 0, 5.2);
+  frame(48, 2, 6.2);
+}
+
 function drawHero(ctx: Ctx): void {
   const ink = '#241a12';
   const body = '#f7a83c';
@@ -589,6 +675,17 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.tileDirt, 32, 32, drawDirt);
   makeCanvas(scene, TEX.tileGrass, 32, 32, drawGrassTop);
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);
+  (['dusk', 'cave', 'crystal', 'cyber', 'core'] as const).forEach((theme) => {
+    const v = THEME_VISUALS[theme];
+    const keys = themedTileKeys(theme);
+    makeCanvas(scene, keys.fill, 32, 32, (ctx) => drawThemedFill(ctx, v.tileFill));
+    makeCanvas(scene, keys.top, 32, 32, (ctx) =>
+      drawThemedTop(ctx, v.tileFill, v.tileTop, v.tileTopHi),
+    );
+    makeCanvas(scene, keys.oneway, 32, 32, (ctx) =>
+      drawThemedOneway(ctx, v.tileOneWay, v.tileOneWayHi),
+    );
+  });
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
@@ -600,6 +697,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
   makeCanvas(scene, TEX.drone, 64, 32, drawDrone);
   makeCanvas(scene, TEX.charger, 64, 32, drawCharger);
+  makeCanvas(scene, TEX.guardian, 96, 48, drawGuardian);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
@@ -615,6 +713,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.drone, 2, 32);
   addStripFrames(scene, TEX.charger, 2, 32);
+  addStripFrames(scene, TEX.guardian, 2, 48, 48);
   addStripFrames(scene, TEX.checkpoint, 2, 32, 48);
 }
 

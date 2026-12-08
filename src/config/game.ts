@@ -44,3 +44,15 @@ export const SCENES = {
 export const SAVE_KEY = 'decodify.save.v1';
 export const TUNING_KEY = 'decodify.tuning.v1';
 export const AUDIO_KEY = 'decodify.audio.v1';
+
+/** Live viewport dimensions (tracks Phaser.Scale.EXPAND on any aspect ratio). */
+export function viewport(scene: { scale: { width: number; height: number } }): {
+  w: number;
+  h: number;
+  cx: number;
+  cy: number;
+} {
+  const w = scene.scale.width || GAME.WIDTH;
+  const h = scene.scale.height || GAME.HEIGHT;
+  return { w, h, cx: w / 2, cy: h / 2 };
+}

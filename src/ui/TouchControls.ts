@@ -1,32 +1,49 @@
 import Phaser from 'phaser';
-import { DEPTH, GAME } from '@/config/game';
+import { DEPTH, GAME, viewport } from '@/config/game';
 import { input } from '@/systems/InputManager';
+
+type TouchAction = 'left' | 'right' | 'jump' | 'dash';
+
+interface ControlItem {
+  circle: Phaser.GameObjects.Arc;
+  label: Phaser.GameObjects.Text;
+  pos: (w: number, h: number) => { x: number; y: number };
+}
 
 /**
  * On-screen controls for touch devices.
- *
- * They talk to the same InputManager as the keyboard, so the player code does
- * not know or care which one is in use. Add buttons here for new actions.
+ * Adapts to `Phaser.Scale.EXPAND` viewports on creation and resize.
  */
 export class TouchControls {
-  private objects: Phaser.GameObjects.GameObject[] = [];
+  private items: ControlItem[] = [];
 
   constructor(private scene: Phaser.Scene) {
     scene.input.addPointer(3);
 
-    this.makeButton(76, GAME.HEIGHT - 76, 38, '◀', 'left');
-    this.makeButton(168, GAME.HEIGHT - 76, 38, '▶', 'right');
-    this.makeButton(GAME.WIDTH - 172, GAME.HEIGHT - 64, 34, '⚡', 'dash');
-    this.makeButton(GAME.WIDTH - 84, GAME.HEIGHT - 92, 46, '⤒', 'jump');
+    this.makeButton(38, '◀', 'left', (_w, h) => ({ x: 76, y: h - 76 }));
+    this.makeButton(38, '▶', 'right', (_w, h) => ({ x: 168, y: h - 76 }));
+    this.makeButton(34, '⚡', 'dash', (w, h) => ({ x: w - 172, y: h - 64 }));
+    this.makeButton(46, '⤒', 'jump', (w, h) => ({ x: w - 84, y: h - 92 }));
+  }
+
+  layout(): void {
+    const { w, h } = viewport(this.scene);
+    for (const item of this.items) {
+      const { x, y } = item.pos(w, h);
+      item.circle.setPosition(x, y);
+      item.label.setPosition(x, y);
+    }
   }
 
   private makeButton(
-    x: number,
-    y: number,
     radius: number,
     glyph: string,
-    action: 'left' | 'right' | 'jump' | 'dash',
+    action: TouchAction,
+    pos: (w: number, h: number) => { x: number; y: number },
   ): void {
+    const { w, h } = viewport(this.scene);
+    const { x, y } = pos(w, h);
+
     const circle = this.scene.add
       .circle(x, y, radius, 0xffffff, 0.16)
       .setStrokeStyle(2, 0xffffff, 0.35)
@@ -54,7 +71,7 @@ export class TouchControls {
     circle.on('pointerout', () => press(false));
     circle.on('pointerupoutside', () => press(false));
 
-    this.objects.push(circle, label);
+    this.items.push({ circle, label, pos });
   }
 
   destroy(): void {
@@ -62,7 +79,10 @@ export class TouchControls {
     input.setTouch('right', false);
     input.setTouch('jump', false);
     input.setTouch('dash', false);
-    this.objects.forEach((object) => object.destroy());
-    this.objects = [];
+    this.items.forEach(({ circle, label }) => {
+      circle.destroy();
+      label.destroy();
+    });
+    this.items = [];
   }
 }

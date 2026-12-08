@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME, SCENES } from '@/config/game';
+import { GAME, SCENES, viewport } from '@/config/game';
 import { loadTuningOverrides } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
@@ -88,14 +88,15 @@ export class TitleScene extends Phaser.Scene {
     audio.bindScene(this);
     audio.playMusic(this, AUDIO.musicMenu);
 
+    const { w, h, cx } = viewport(this);
     const theme = resolveTheme('meadow');
-    createBackground(this, theme, GAME.WIDTH);
-    createAudioPill(this, GAME.WIDTH - 72, 26);
+    createBackground(this, theme, w);
+    createAudioPill(this, w - 72, 26);
 
-    const centerX = GAME.WIDTH / 2;
+    const centerX = cx;
 
     this.add
-      .text(centerX, 150, 'DECODIFY', {
+      .text(centerX, Math.min(150, h * 0.28), 'DECODIFY', {
         fontFamily: GAME.FONT,
         fontSize: '72px',
         fontStyle: 'bold',
@@ -107,18 +108,20 @@ export class TitleScene extends Phaser.Scene {
       .setShadow(0, 6, '#00000055', 12);
 
     this.add
-      .text(centerX, 214, 'a platformer starter kit', {
+      .text(centerX, Math.min(214, h * 0.28 + 64), 'a platformer starter kit', {
         fontFamily: GAME.FONT,
         fontSize: '20px',
         color: '#eaf3ff',
+        stroke: '#16202e',
+        strokeThickness: 4,
       })
       .setOrigin(0.5);
 
-    const hero = this.add.sprite(centerX, 300, PLAYER_SPEC.texture, 0).setScale(3);
+    const hero = this.add.sprite(centerX, h * 0.54, PLAYER_SPEC.texture, 0).setScale(3);
     hero.play('player-run');
     this.tweens.add({
       targets: hero,
-      y: 284,
+      y: h * 0.54 - 16,
       duration: 420,
       yoyo: true,
       repeat: -1,
@@ -126,10 +129,12 @@ export class TitleScene extends Phaser.Scene {
     });
 
     this.add
-      .text(centerX, 392, 'Press ENTER or tap to play', {
+      .text(centerX, h * 0.72, 'Press ENTER or tap to play', {
         fontFamily: GAME.FONT,
         fontSize: '24px',
         color: '#ffd166',
+        stroke: '#16202e',
+        strokeThickness: 5,
       })
       .setOrigin(0.5)
       .setShadow(0, 3, '#00000066', 6);
@@ -137,23 +142,33 @@ export class TitleScene extends Phaser.Scene {
     this.add
       .text(
         centerX,
-        444,
+        h - 86,
         'A / D or ← →  move    SPACE  jump (x2)    SHIFT / X  dash    ESC  pause    M  mute    ~  tuning',
         {
           fontFamily: GAME.MONO,
           fontSize: '12px',
           color: '#dbe7ff',
+          stroke: '#102418',
+          strokeThickness: 3,
         },
       )
       .setOrigin(0.5);
 
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Workshop build 0.1   ·   R resets saved progress', {
+      .text(centerX, h - 28, 'Workshop build 0.1   ·   R resets saved progress', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
-        color: '#c9d6e8',
+        color: '#dbe7ff',
+        stroke: '#102418',
+        strokeThickness: 3,
       })
       .setOrigin(0.5);
+
+    const onResize = (): void => {
+      if (this.scene.isActive(SCENES.TITLE)) this.scene.restart();
+    };
+    this.scale.on('resize', onResize);
+    this.events.once('shutdown', () => this.scale.off('resize', onResize));
 
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
     this.input.keyboard?.on('keydown-SPACE', () => this.play());

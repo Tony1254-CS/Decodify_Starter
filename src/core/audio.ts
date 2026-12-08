@@ -23,9 +23,13 @@ export const AUDIO = {
   shard: 'shard',
   checkpoint: 'checkpoint',
   telegraph: 'telegraph',
+  bossHit: 'boss-hit',
+  bossDefeat: 'boss-defeat',
   musicMenu: 'music-menu',
   musicMeadow: 'music-meadow',
   musicDusk: 'music-dusk',
+  musicCyber: 'music-cyber',
+  musicCore: 'music-core',
 } as const;
 
 const SFX_FILES: Array<[key: string, path: string]> = [
@@ -48,12 +52,16 @@ const SFX_FILES: Array<[key: string, path: string]> = [
   [AUDIO.shard, 'audio/shard.wav'],
   [AUDIO.checkpoint, 'audio/checkpoint.wav'],
   [AUDIO.telegraph, 'audio/telegraph.wav'],
+  [AUDIO.bossHit, 'audio/boss-hit.wav'],
+  [AUDIO.bossDefeat, 'audio/boss-defeat.wav'],
 ];
 
 const MUSIC_FILES: Array<[key: string, path: string]> = [
   [AUDIO.musicMenu, 'audio/music-menu.ogg'],
   [AUDIO.musicMeadow, 'audio/music-meadow.ogg'],
   [AUDIO.musicDusk, 'audio/music-dusk.ogg'],
+  [AUDIO.musicCyber, 'audio/music-cyber.ogg'],
+  [AUDIO.musicCore, 'audio/music-core.ogg'],
 ];
 
 // C major pentatonic scale intervals in cents for coin collection streaks.
@@ -129,7 +137,9 @@ class AudioController {
 
   /** Choose the matching looping music track for a level theme. */
   musicKeyForTheme(theme?: ThemeName | string): string {
-    if (theme === 'dusk' || theme === 'cave') return AUDIO.musicDusk;
+    if (theme === 'core') return AUDIO.musicCore;
+    if (theme === 'cyber') return AUDIO.musicCyber;
+    if (theme === 'dusk' || theme === 'cave' || theme === 'crystal') return AUDIO.musicDusk;
     return AUDIO.musicMeadow;
   }
 
@@ -199,6 +209,14 @@ class AudioController {
 
   playTelegraph(scene: Phaser.Scene): void {
     this.playSfx(scene, AUDIO.telegraph, { volume: 0.56, detune: jitter(40) });
+  }
+
+  playBossHit(scene: Phaser.Scene): void {
+    this.playSfx(scene, AUDIO.bossHit, { volume: 0.88 });
+  }
+
+  playBossDefeat(scene: Phaser.Scene): void {
+    this.playSfx(scene, AUDIO.bossDefeat, { volume: 0.9 });
   }
 
   playLand(scene: Phaser.Scene, impactSpeed: number): void {
