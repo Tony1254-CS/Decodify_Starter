@@ -24,6 +24,19 @@ export default defineConfig(({ mode }) => {
           target: env.FREELLMAPI_URL || 'http://localhost:3001',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/llm/, ''),
+          // An unavailable optional gateway is an empty model response. Keep
+          // offline play quiet in the browser while the director uses its ROM.
+          configure: (proxy) => {
+            proxy.on('error', (_error, _request, response) => {
+              if ('writeHead' in response && !response.headersSent && !response.writableEnded) {
+                response.writeHead(200, {
+                  'Content-Type': 'application/json',
+                  'X-Decodify-AI': 'offline',
+                });
+                response.end(JSON.stringify({ choices: [], error: { code: 'gateway_offline' } }));
+              }
+            });
+          },
         },
       },
     },

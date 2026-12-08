@@ -1,126 +1,97 @@
-# Decodify: Decode December Online Preliminary Starter
+# Decodify: Rewire Your Next Move
 
-Decodify is a 2D Phaser 3 + TypeScript platformer starter kit for the **Decode December: Online Preliminary Hackathon** (5 hours, top 50 teams qualify for the Onsite Final).
+A Signal-Routing Action Platformer set in a damaged Signal Observatory. Pip, a maintenance courier, restores the beacon by wiring movement into machinery. Every jump and landing sends a pulse: swap the wires to change what happens next.
 
-Two levels, three lives, coins, stompable enemies, springs, moving platforms, NPCs with dialogue, a level validator, and a live physics tuning panel already work out of the box. Every feature is either JSON data or a small module you can extend.
+## Run and verify
 
-## Prerequisites and quickstart
+Requires Node 22.12 or newer.
 
-Install **Node 22.12+ LTS** before the hackathon starts (`node -v` to verify).
-
-```bash
+```sh
 npm install
 npm run dev
+npm run check
+npx playwright install chromium
+npm run test:e2e
 ```
 
-On Windows PowerShell, if `npm` fails with a script execution policy error, run `npm.cmd` (or use Command Prompt or Git Bash). Open the printed URL, press Enter twice, and play.
-
-## Keep the name
-
-The game must remain named **Decodify** across the title screen, browser tab (`index.html`), this README heading, and `package.json`. Change the levels, hero, story, mechanics, art, and audio, but keep the name so judging compares every team against the same baseline.
+On Windows PowerShell use npm.cmd if execution policy blocks npm.ps1. Press Enter twice to play. The game works without a gateway or .env.local. The title, package, browser tab and README retain Decodify.
 
 ## Controls
 
-| Action | Keys |
-| :--- | :--- |
-| Move | `A` / `D` or Left / Right |
-| Jump | `Space`, `W`, `Z`, or Up |
-| Pause | `Esc` or `P` |
-| Restart level | `R` |
-| Unlock all levels (Level Select) | `U` |
-| Tuning panel | `~` (backtick) |
-| Erase saved progress | `R` twice on the title screen |
+| Action                                     | Keys                                             |
+| :----------------------------------------- | :----------------------------------------------- |
+| Move                                       | A/D or Left/Right                                |
+| Variable-height jump                       | Space, W, Z or Up; release early for a short hop |
+| Drop through one-way platforms / fast-fall | S or Down                                        |
+| Swap wires                                 | E, C, Shift or X                                 |
+| Mute sound and music (persists)            | M                                                |
+| Pause / resume                             | Esc or P                                         |
+| Restart from level beginning               | R (also clears checkpoint)                       |
+| Unlock all five campaign levels            | U on Level Select                                |
+| AI Circuit Architect                       | G on Level Select, or the sixth card             |
+| Live physics and signal-window tuning      | ~ / backtick                                     |
+| Select / play                              | Arrow keys, Enter, 1-6 or tap a card             |
+| Erase saved campaign progress              | R twice on Title                                 |
 
-Touch devices get on-screen controls automatically. The base game ships silent on purpose; adding sound and music is [Challenge 11](docs/CHALLENGES.md#challenge-11--give-it-a-voice).
+Touch devices show move, jump, swap and drop buttons. Three lives; checkpoints retain banked rewards. Failed attempts roll back unbanked rewards; banked coins and defeated enemies stay consumed on respawn.
 
-## Hackathon rules and judging
+## Signal routing
 
-- **Time and cutoff:** 5 hours. The top 50 teams qualify for the Onsite Final.
-- **AI coding assistants:** Cursor, Copilot, Claude, Codex, and similar tools are allowed. Test and understand every change you submit.
-- **Originality rule:** Copying tutorial examples from [docs/CHALLENGES.md](docs/CHALLENGES.md) (`Bouncer`, `Gem`, `npc.keeper`) unchanged only meets the minimum `R3`/`R4` baseline. High Creativity scores require original mechanics, enemies, level design, or visual identity.
-- **Deliverables:** Your GitHub repository (or project folder), a **2 to 5 minute demo or explanatory video** showing your changes and gameplay, and a short change summary in your README (plus offline AI proof if you implement the AI track; a live URL is optional).
+| Wire mode | TAKEOFF (jump) | LAND (touchdown) |
+| :-------- | :------------- | :--------------- |
+| A - cyan  | BRIDGE         | STUN             |
+| B - amber | STUN           | BRIDGE           |
 
-### Scoring rubric (100% Base + Up to 15% Bonus)
+BRIDGE lasts 2600ms; STUN lasts 2400ms. Repeated pulses refresh the window. The HUD shows the current routing and remaining time. Drop through a one-way shelf or fast-fall to control LAND timing. Rewiring affects future signals, so plan before jumping.
 
-| Criterion | Weight | What judges look for |
-| :--- | :---: | :--- |
-| Gameplay and Fun | 30% | Playable, readable, fair progression, enjoyable for a first-time player |
-| Technical Execution | 25% | Clean data-driven code, zero console errors, passes `npm run check` |
-| Creativity and Identity | 25% | Original mechanics, enemies, level ideas, art, or theme |
-| Craft and Polish | 20% | Controls, visual readability, juice, feedback, audio |
-| AI Integration (Optional Bonus) | Up to +15% | Runtime AI feature (dialogue, levels, cast) with graceful offline fallback |
+| Custom entity        | Behavior                                                                                                                                                                   |
+| :------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| bridge.relay         | A 96px holographic platform, solid during BRIDGE. Inverted variants are solid while BRIDGE is off. Flicker warns of expiry; activation defers if it would trap the player. |
+| enemy.sentinel       | Armored patrol drone. STUN freezes it and drops its shield; stomp for 150 points. A shielded stomp bounces Pip away.                                                       |
+| item.relay           | Floating capacitor: 50 points, both output pulses and an upward 480px/s boost for aerial chains.                                                                           |
+| checkpoint           | Restore beacon banks position, coins, score and consumed rewards. Death restores this snapshot; manual restart clears it.                                                  |
+| hazard.barrier       | Pink plasma gate disarmed during STUN.                                                                                                                                     |
+| npc.ada / npc.oracle | Authored tutorials with optional short AI hints; stale replies cannot affect a later attempt.                                                                              |
 
-A strong non-AI game competes at full 100% weight. If you add AI, the game must still boot and finish with the AI gateway switched off.
+## Campaign
 
-## What is in the box
+| World             | Stage                      | Lesson                                                                     |
+| :---------------- | :------------------------- | :------------------------------------------------------------------------- |
+| Outer Observatory | 1-1 Signal Calibration     | Safe bridge pit, jump/landing signals, Ada and the first Sentinel          |
+| Outer Observatory | 1-2 Cross-Wired            | Rewiring, moving platforms and capacitor boost                             |
+| Outer Observatory | 1-3 Relay Cascade          | STUN gates, drop-through shelves and upper relay chains                    |
+| Beacon Core       | 2-1 Sentinel Foundry       | Normal/inverted spans, paired patrol lanes and upper vault                 |
+| Beacon Core       | 2-2 The Observatory Beacon | Longer bridge chain and three Sentinels guarding the final beacon          |
+| Runtime bonus     | AI-1 Circuit Architect     | G builds a bounded new challenge with live AI or a seeded offline composer |
 
-- **1-1 "First Steps"** and **1-2 "The Toolkit"**, plus `_template.json` for new levels.
-- **Procedural canvas art** in `src/core/textures.ts`, plus ready-to-load PNG examples in `public/assets/`.
-- **Live tuning panel** (`~`) to adjust gravity, jump height, and acceleration during play.
-- **Level validator** (`npm run validate`) checking ragged maps, unknown legend characters, spawns inside walls, and missing goals.
-- **Unit and E2E tests** via Vitest and Playwright (`tests/`).
-- **Optional AI seam** in `src/ai/client.ts` (`ask`, `askJson`, `askLines`, `25 s` timeout) wired through Vite's `/llm` dev proxy for FreeLLMAPI or any OpenAI-compatible `/v1` endpoint. Read [docs/AI.md](docs/AI.md) before using it.
+## Architecture and original assets
 
-## Project map
+Phaser Arcade handles movement and collision. InputManager exposes intents; Player emits TAKEOFF/LAND hooks. GameState owns the pure two-by-two router, timed outputs, attempt tokens and reward snapshots. Registry factories instantiate level JSON objects; LevelManager builds merged collision bodies and theme tiles. GameScene resolves interactions; the parallel HUD shows wires and timers. SaveManager's existing coins/score best-entry format is unchanged.
 
-```text
-src/
-  main.ts                 Phaser config + scene list
-  types.ts                shared, Phaser-free data types
-  ai/client.ts            optional OpenAI-compatible client (unused by default)
-  config/                 game size, depth, physics tuning, themes
-  core/                   event bus, entity registry, procedural art, animations
-  content/                hero spec + custom entity registrations
-  data/legend.ts          map character -> tile kind rules
-  entities/               Player, Enemy, Walker, Coin, Npc, Goal, MovingPlatform
-  levels/                 worlds.ts + world1/*.json
-  scenes/                 Boot, Title, LevelSelect, Game, HUD, Pause, Result
-  systems/                input, save, run state, level builder
-  ui/                     Button, TuningPanel, TouchControls
-  utils/                  math, level validation
-public/
-  assets/                 custom character PNGs
-  audio/                  optional sound files (Challenge 11)
-scripts/
-  validate-levels.ts      level JSON validator
-  verify-submission.ts    one-command pre-submission check (npm run check)
-docs/                     CHALLENGES.md, CHARACTERS.md, AI.md, EXTENDING.md, LEVEL_FORMAT.md, TUNING.md, ASSETS.md, Decodify_Problem_Statement.pdf
-```
+All game art is generated with Canvas 2D in src/core/textures.ts: Pip, drones, capacitors, towers, plasma and theme-specific tiles. Dark skies use parallax constellation nodes. SoundManager builds paired musical intervals and effects from Web Audio oscillators, envelopes and an EMP bandpass filter. A gentle synth pulse begins after a keyboard/touch gesture; M persists mute under decodify.muted.v1. No external game art or audio downloads or associated asset licenses are needed. Dependency licenses still apply.
 
-## Common tasks
+Jump/landing squash, output pulse rings, 45ms stomp hitstop, camera shake and floating score text reinforce actions. Live tuning includes the two signal windows.
 
-| I want to... | Do this |
-| :--- | :--- |
-| Draw a character | Put art in `public/assets/`, load in `PreloadScene`, point a texture key at it |
-| Change the hero's look | Draw a 256x32 sheet and point `PLAYER_SPEC.texture` at it |
-| Change how the hero moves | Subclass `Player` and return it from `createPlayer` |
-| Add an NPC | Add `"type": "npc.keeper"` in level JSON, or register a type in `src/content/index.ts` |
-| Add an enemy | Copy `Walker`, change `tick()`, register in `src/content/index.ts` |
-| Add a level | Copy `_template.json`, import and add it in `src/levels/worlds.ts` |
-| Change physics feel | Press `~` and tune live, then copy values into `src/config/physics.ts` |
-| Add sound | Follow [CHALLENGES.md](docs/CHALLENGES.md#challenge-11--give-it-a-voice) |
-| Add runtime AI (Bonus) | Follow [docs/AI.md](docs/AI.md) |
+## Judge verification: live AI and offline proof
 
-## Scripts and submission check
+1. Run a local OpenAI-compatible gateway on port 3001, or set FREELLMAPI_URL to its origin in an untracked .env.local. Run npm run dev. Requests use /llm/v1/chat/completions through Vite's /llm proxy. Set VITE_AI_MODEL if needed. Avoid placing a private provider key in VITE variables: those are browser-visible; keep provider credentials in the gateway.
+2. On Level Select press G. The UI shows Composing Circuit with a strict three-second budget. A valid gateway reply is dimension/entity bounded, repaired, structurally validated, registered as ai-architect and marked AI ARCHITECT LIVE. Campaign NPCs request short contextual hints in the background and show AI ORACLE LIVE when successful.
+3. Turn off the gateway and remove .env.local, then restart Vite. The campaign still boots and plays; authored NPC lines remain. Press G: the empty/offline response, invalid output or timeout uses the deterministic 52x17 module composer and displays OFFLINE COMPOSER with its seed. A stalled gateway can take up to three seconds before fallback; the offline composer itself is synchronous and intended to finish under 20ms on a typical desktop.
+4. Unit tests exercise seeds 101-105, live response handling with a simulated gateway, network failure, the three-second timeout and stale NPC responses. Browser tests retain the original movement/completion flow and cover new mechanics. A real live gateway requires local configuration; mocked tests do not establish provider availability.
 
-Run `npm run check` before submitting. It verifies that the `Decodify` name is intact, checks `src/` for hardcoded API keys, and runs `validate`, `typecheck`, `test`, and `build`.
+The reachability checker runs a bounded breadth-first search over walking surfaces and sampled jump arcs using current gravity, acceleration, jump speed and a 16x24 body. Wide gaps get enough 96px relay modules to span them; blocking geometry gets a safe lower lane. It verifies geometric reachability, not all combat outcomes or every temporal wire sequence. Failed validation falls back to the offline composer. Unusual live tuning can intentionally make a stage harder. A local 30-seed run measured approximately 4ms average and 10.5ms maximum composer time without concurrent browser rendering; performance varies by device and load.
 
-| Command | What it does |
-| :--- | :--- |
-| `npm run dev` | Start Vite dev server with hot reload |
-| `npm run check` | Run Decodify identity check, secret scan, `validate`, `typecheck`, `test`, and `build` |
-| `npm run build` | Type-check and build static files into `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run typecheck` | Run `tsc --noEmit` |
-| `npm test` | Run Vitest unit tests |
-| `npm run test:e2e` | Run Playwright smoke test (`npx playwright install chromium` once) |
-| `npm run validate` | Validate every level JSON |
-| `npm run format` | Run Prettier across the project |
+The local Vite proxy represents an unavailable optional gateway as an empty model response with X-Decodify-AI: offline. It never labels fallback output as live. Static hosting must supply its own /llm proxy for live AI; without one, requests fail safely into offline composition.
 
-## Deploying (optional)
+## Three-minute demo script
 
-`vite.config.ts` sets `base: './'`, so `dist/` works on Vercel, Netlify, or GitHub Pages. Never commit `.env.local` or put real provider keys in `VITE_` variables.
+| Time      | Share                    | What to show                                                                                                                                                                   |
+| :-------- | :----------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0:00-1:12 | 40% gameplay             | Start 1-1; jump activates a bridge, land stuns a drone. Rewire, collect a capacitor, demonstrate drop/fast-fall, checkpoint recovery and the final beacon.                     |
+| 1:12-2:06 | 30% architecture         | Show pure signal state, registry entities, JSON maps, generated art/audio, live tuning, validation and passing checks.                                                         |
+| 2:06-2:42 | 20% AI and offline proof | G with a gateway: live badge and validated stage. Stop the gateway and repeat: offline badge, deterministic seed and playable stage. Mention timeout and stale-response guard. |
+| 2:42-3:00 | 10% closing              | Return to the six-card grid. Explain movement as signal programming, show mute persistence and the five-stage campaign.                                                        |
 
-## Note for organizers and judges
+## Starter documentation
 
-Read [docs/Decodify_Problem_Statement.pdf](docs/Decodify_Problem_Statement.pdf) and [docs/CHALLENGES.md](docs/CHALLENGES.md) before kickoff. On Level Select, press **`U`** to unlock every level in a team's build immediately so you can reach custom levels in seconds.
+The original extension guides remain in docs/: LEVEL_FORMAT.md, EXTENDING.md, TUNING.md, CHARACTERS.md, ASSETS.md, AI.md and CHALLENGES.md. Unit tests are under tests/unit; browser tests under tests/e2e. npm run validate validates campaign JSON only; runtime stages use the same validator in the director.

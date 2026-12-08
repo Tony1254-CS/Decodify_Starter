@@ -49,7 +49,10 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'cyber' | 'void';
+export type SignalSource = 'takeoff' | 'land';
+export type SignalTarget = 'bridge' | 'stun';
+export type WiringMode = 'A' | 'B';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -62,6 +65,11 @@ export interface Theme {
 
 /** Payloads for the global event bus. Add your own events here. */
 export interface GameEvents {
+  'wiring:changed': { mode: WiringMode; takeoffTarget: SignalTarget; landTarget: SignalTarget };
+  'signal:fired': { source: SignalSource; target: SignalTarget; x: number; y: number };
+  'bridge:state': { activeUntil: number; durationMs: number };
+  'stun:state': { activeUntil: number; durationMs: number };
+  'ai:status': { mode: 'live' | 'offline' | 'idle'; label: string };
   'coins:changed': { coins: number };
   'lives:changed': { lives: number };
   'score:changed': { score: number };

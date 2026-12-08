@@ -1,4 +1,6 @@
 import { bus } from '@/core/EventBus';
+import { TUNING } from '@/config/physics';
+import type { SignalSource, SignalTarget, WiringMode } from '@/types';
 
 /**
  * Run state that must survive a scene restart: lives, coins, score.
@@ -14,18 +16,60 @@ class GameState {
   /** Coins collected in the current level (saved as the level best). */
   levelCoins = 0;
   currentLevelId = '';
+  wiring: WiringMode = 'A';
+  bridgeActiveUntil = 0;
+  stunActiveUntil = 0;
+  swapsInLevel = 0;
+  takeoffsInLevel = 0;
+  landingsInLevel = 0;
+  deathsInLevel = 0;
+  attemptToken = 0;
+  aiMode: 'live' | 'offline' | 'idle' = 'idle';
+  aiLabel = 'READY';
+  checkpoint: {
+    levelId: string;
+    x: number;
+    y: number;
+    coins: number;
+    score: number;
+    levelCoins: number;
+  } | null = null;
+  // IDs of rewards already banked at the checkpoint prevent respawn farming.
+  collected = new Set<string>();
+  private checkpointCollected = new Set<string>();
+  private levelEntrySnapshot = { coins: 0, score: 0 };
 
   startRun(levelId: string): void {
     this.lives = 3;
     this.coins = 0;
     this.score = 0;
+    this.currentLevelId = '';
+    this.checkpoint = null;
     this.startLevel(levelId);
   }
 
   /** Entering a new level keeps lives/score, resets per-level counters. */
   startLevel(levelId: string): void {
-    this.currentLevelId = levelId;
-    this.levelCoins = 0;
+    this.attemptToken += 1;
+    if (this.currentLevelId !== levelId) {
+      this.currentLevelId = levelId;
+      this.levelCoins = 0;
+      this.checkpoint = null;
+      this.swapsInLevel = this.takeoffsInLevel = this.landingsInLevel = this.deathsInLevel = 0;
+      this.levelEntrySnapshot = { coins: this.coins, score: this.score };
+      this.checkpointCollected.clear();
+      this.collected.clear();
+    } else {
+      const snapshot = this.checkpoint ?? this.levelEntrySnapshot;
+      this.coins = snapshot.coins;
+      this.score = snapshot.score;
+      this.levelCoins = this.checkpoint?.levelCoins ?? 0;
+      this.collected = new Set(this.checkpoint ? this.checkpointCollected : []);
+      bus.emit('coins:changed', { coins: this.coins });
+      bus.emit('score:changed', { score: this.score });
+    }
+    this.wiring = 'A';
+    this.bridgeActiveUntil = this.stunActiveUntil = 0;
   }
 
   addCoin(): void {
@@ -42,9 +86,84 @@ class GameState {
 
   /** Returns true when the player still has lives left. */
   loseLife(): boolean {
+    this.deathsInLevel += 1;
     this.lives = Math.max(0, this.lives - 1);
     bus.emit('lives:changed', { lives: this.lives });
     return this.lives > 0;
+  }
+
+  get takeoffTarget(): SignalTarget {
+    return this.wiring === 'A' ? 'bridge' : 'stun';
+  }
+  get landTarget(): SignalTarget {
+    return this.wiring === 'A' ? 'stun' : 'bridge';
+  }
+
+  swapWiring(): WiringMode {
+    this.wiring = this.wiring === 'A' ? 'B' : 'A';
+    this.swapsInLevel += 1;
+    bus.emit('wiring:changed', {
+      mode: this.wiring,
+      takeoffTarget: this.takeoffTarget,
+      landTarget: this.landTarget,
+    });
+    return this.wiring;
+  }
+
+  fireSignal(source: SignalSource, nowMs: number, x = 0, y = 0): SignalTarget {
+    if (source === 'takeoff') this.takeoffsInLevel += 1;
+    else this.landingsInLevel += 1;
+    const target = source === 'takeoff' ? this.takeoffTarget : this.landTarget;
+    this.activateTarget(target, nowMs);
+    bus.emit('signal:fired', { source, target, x, y });
+    return target;
+  }
+
+  fireBothSignals(nowMs: number, x = 0, y = 0): void {
+    this.activateTarget('bridge', nowMs);
+    this.activateTarget('stun', nowMs);
+    bus.emit('signal:fired', { source: 'takeoff', target: 'bridge', x, y });
+    bus.emit('signal:fired', { source: 'land', target: 'stun', x, y });
+  }
+
+  private activateTarget(target: SignalTarget, nowMs: number): void {
+    if (target === 'bridge') {
+      const durationMs = TUNING.bridgeDurationMs;
+      this.bridgeActiveUntil = Math.max(this.bridgeActiveUntil, nowMs + durationMs);
+      bus.emit('bridge:state', { activeUntil: this.bridgeActiveUntil, durationMs });
+    } else {
+      const durationMs = TUNING.stunDurationMs;
+      this.stunActiveUntil = Math.max(this.stunActiveUntil, nowMs + durationMs);
+      bus.emit('stun:state', { activeUntil: this.stunActiveUntil, durationMs });
+    }
+  }
+
+  isBridgeActive(nowMs: number): boolean {
+    return nowMs < this.bridgeActiveUntil;
+  }
+  isStunActive(nowMs: number): boolean {
+    return nowMs < this.stunActiveUntil;
+  }
+
+  setCheckpoint(levelId: string, x: number, y: number): void {
+    this.checkpoint = {
+      levelId,
+      x,
+      y,
+      coins: this.coins,
+      score: this.score,
+      levelCoins: this.levelCoins,
+    };
+    this.checkpointCollected = new Set(this.collected);
+  }
+  clearCheckpoint(): void {
+    this.checkpoint = null;
+    this.checkpointCollected.clear();
+  }
+  setAiStatus(mode: 'live' | 'offline' | 'idle', label: string): void {
+    this.aiMode = mode;
+    this.aiLabel = label;
+    bus.emit('ai:status', { mode, label });
   }
 
   reset(): void {
@@ -53,6 +172,13 @@ class GameState {
     this.score = 0;
     this.levelCoins = 0;
     this.currentLevelId = '';
+    this.checkpoint = null;
+    this.collected.clear();
+    this.checkpointCollected.clear();
+    this.wiring = 'A';
+    this.bridgeActiveUntil = this.stunActiveUntil = 0;
+    this.attemptToken += 1;
+    this.setAiStatus('idle', 'READY');
   }
 }
 

@@ -10,13 +10,15 @@ const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 const DOWN_KEYS = ['ArrowDown', 'KeyS'];
 const JUMP_KEYS = ['Space', 'KeyZ', 'KeyW', 'ArrowUp'];
+const SWAP_KEYS = ['KeyE', 'KeyC', 'ShiftLeft', 'ShiftRight', 'KeyX'];
 
-const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS]);
+const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS, ...SWAP_KEYS]);
 
 class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
-  private touch = { left: false, right: false, jump: false };
+  private swapQueued = false;
+  private touch = { left: false, right: false, jump: false, swap: false, down: false };
 
   constructor() {
     if (typeof window === 'undefined') return;
@@ -31,6 +33,7 @@ class InputManager {
       if (event.repeat) return;
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
+      if (SWAP_KEYS.includes(event.code)) this.swapQueued = true;
     }
   };
 
@@ -44,6 +47,8 @@ class InputManager {
   private onBlur = (): void => {
     this.held.clear();
     this.touch.left = this.touch.right = this.touch.jump = false;
+    this.touch.swap = this.touch.down = false;
+    this.clearTransient();
   };
 
   get left(): boolean {
@@ -55,7 +60,7 @@ class InputManager {
   }
 
   get down(): boolean {
-    return DOWN_KEYS.some((k) => this.held.has(k));
+    return this.touch.down || DOWN_KEYS.some((k) => this.held.has(k));
   }
 
   /** True while a jump button is held — used for variable jump height. */
@@ -74,14 +79,22 @@ class InputManager {
   }
 
   /** Called by on-screen touch buttons. */
-  setTouch(action: 'left' | 'right' | 'jump', down: boolean): void {
+  setTouch(action: 'left' | 'right' | 'jump' | 'swap' | 'down', down: boolean): void {
     this.touch[action] = down;
     if (action === 'jump' && down) this.jumpQueued = true;
+    if (action === 'swap' && down) this.swapQueued = true;
+  }
+
+  consumeSwap(): boolean {
+    const queued = this.swapQueued;
+    this.swapQueued = false;
+    return queued;
   }
 
   /** Drop transient state between levels so a held key does not leak. */
   clearTransient(): void {
     this.jumpQueued = false;
+    this.swapQueued = false;
   }
 
   destroy(): void {

@@ -7,6 +7,16 @@ import type { PlayerSpec } from '@/content/player';
  * sheet is a data change rather than a code change.
  */
 export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void {
+  create(
+    scene,
+    'sentinel-walk',
+    [
+      { key: TEX.sentinel, frame: 0 },
+      { key: TEX.sentinel, frame: 1 },
+    ],
+    5,
+    -1,
+  );
   const frames = (indices: number[]) => indices.map((frame) => ({ key: spec.texture, frame }));
 
   create(scene, 'player-idle', frames(spec.anims.idle), 3, -1);

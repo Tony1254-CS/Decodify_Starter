@@ -26,6 +26,11 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  relayBridge: 'relay-bridge',
+  relayCapacitor: 'relay-capacitor',
+  checkpoint: 'checkpoint',
+  barrier: 'barrier',
+  sentinel: 'sentinel',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -430,6 +435,7 @@ function drawHero(ctx: Ctx): void {
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
+  createObservatoryTextures(scene);
   makeCanvas(scene, TEX.tileDirt, 32, 32, drawDirt);
   makeCanvas(scene, TEX.tileGrass, 32, 32, drawGrassTop);
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);
@@ -453,6 +459,109 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
   addStripFrames(scene, TEX.walker, 2, 32);
+}
+
+function createObservatoryTextures(scene: Phaser.Scene): void {
+  for (const [theme, base, accent] of [
+    ['cave', '#30334b', '#a59bff'],
+    ['dusk', '#543954', '#ffbc8e'],
+    ['cyber', '#1c3545', '#6fffe9'],
+    ['void', '#352039', '#ff7a9c'],
+  ]) {
+    for (const top of [false, true]) {
+      makeCanvas(scene, `tile-${top ? 'grass' : 'dirt'}-${theme}`, 32, 32, (ctx) => {
+        ctx.fillStyle = base;
+        ctx.fillRect(0, 0, 32, 32);
+        ctx.strokeStyle = '#111827';
+        ctx.strokeRect(0.5, 0.5, 31, 31);
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = top ? 0.9 : 0.18;
+        ctx.beginPath();
+        ctx.moveTo(0, top ? 3 : 22);
+        ctx.lineTo(12, top ? 3 : 22);
+        ctx.lineTo(18, top ? 3 : 16);
+        ctx.lineTo(32, top ? 3 : 16);
+        ctx.stroke();
+        ctx.fillStyle = accent;
+        ctx.fillRect(24, top ? 2 : 15, 3, 3);
+        ctx.globalAlpha = 1;
+      });
+    }
+  }
+  makeCanvas(scene, TEX.relayBridge, 96, 24, (ctx) => {
+    ctx.fillStyle = '#193747';
+    rounded(ctx, 0, 3, 96, 18, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#7ef2d0';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#7ef2d0';
+    ctx.fillRect(4, 3, 88, 3);
+    for (let x = 8; x < 90; x += 14) {
+      ctx.globalAlpha = 0.5;
+      ctx.fillRect(x, 10, 7, 4);
+    }
+    ctx.globalAlpha = 1;
+  });
+  makeCanvas(scene, TEX.relayCapacitor, 24, 24, (ctx) => {
+    ctx.fillStyle = '#7ef2d0';
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(12, 1);
+    ctx.lineTo(22, 12);
+    ctx.lineTo(12, 23);
+    ctx.lineTo(2, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(10, 6, 4, 12);
+    ctx.fillRect(6, 10, 12, 4);
+  });
+  makeCanvas(scene, TEX.checkpoint, 32, 48, (ctx) => {
+    ctx.fillStyle = '#293c50';
+    ctx.fillRect(9, 17, 14, 27);
+    ctx.fillRect(2, 43, 28, 5);
+    ctx.strokeStyle = '#7ef2d0';
+    ctx.lineWidth = 2;
+    circle(ctx, 16, 12, 9);
+    ctx.stroke();
+    circle(ctx, 16, 12, 4);
+    ctx.fillStyle = '#ffd166';
+    ctx.fill();
+    ctx.fillStyle = '#7ef2d0';
+    ctx.fillRect(14, 23, 4, 17);
+  });
+  makeCanvas(scene, TEX.barrier, 32, 32, (ctx) => {
+    ctx.fillStyle = '#ff7a9c44';
+    ctx.fillRect(7, 0, 18, 32);
+    ctx.fillStyle = '#ff7a9c';
+    ctx.fillRect(13, 1, 6, 30);
+    ctx.fillStyle = '#fff0f4';
+    ctx.fillRect(15, 1, 2, 30);
+    ctx.fillStyle = '#30384f';
+    ctx.fillRect(5, 27, 22, 5);
+  });
+  makeCanvas(scene, TEX.sentinel, 64, 32, (ctx) => {
+    for (let i = 0; i < 2; i++) {
+      const x = i * 32;
+      ctx.fillStyle = '#172332';
+      rounded(ctx, x + 3, 5, 26, 24, 7);
+      ctx.fill();
+      ctx.strokeStyle = '#ff7a9c';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#617b92';
+      ctx.fillRect(x + 5, 7, 22, 6);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(x + 9, 15, 14, 4);
+      ctx.fillStyle = '#bceee9';
+      ctx.fillRect(x + 6 + i * 2, 28, 6, 4);
+      ctx.fillRect(x + 22 - i * 2, 28, 6, 4);
+    }
+  });
+  addStripFrames(scene, TEX.sentinel, 2, 32);
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

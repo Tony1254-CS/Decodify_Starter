@@ -38,6 +38,22 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpCutDone = true;
   private invulnUntil = 0;
   private facing = 1;
+  onSignalEvent?: (source: 'takeoff' | 'land', time: number) => void;
+  onSwapRequested?: (time: number) => void;
+  private wasOnGround = true;
+  private dropThroughUntil = 0;
+  private spawnedAt = -1;
+
+  isDroppingThrough(time: number): boolean {
+    return time < this.dropThroughUntil;
+  }
+
+  private signalPose(source: 'takeoff' | 'land', time: number): void {
+    this.scene.tweens.killTweensOf(this);
+    this.setScale(source === 'takeoff' ? 0.84 : 1.18, source === 'takeoff' ? 1.16 : 0.84);
+    this.scene.tweens.add({ targets: this, scaleX: 1, scaleY: 1, duration: 100 });
+    this.onSignalEvent?.(source, time);
+  }
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -66,7 +82,17 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.dead) return;
 
     const dt = Math.min(delta, 40) / 1000;
-    const onGround = this.body.blocked.down;
+    const onGround = this.body.blocked.down || this.body.touching.down;
+    if (this.spawnedAt < 0) {
+      this.spawnedAt = time;
+      this.wasOnGround = onGround;
+    }
+    if (input.consumeSwap()) this.onSwapRequested?.(time);
+    if (onGround && input.down) this.dropThroughUntil = time + 190;
+    if (!onGround && input.down && this.body.velocity.y > 0) {
+      this.body.setVelocityY(approach(this.body.velocity.y, TUNING.maxFall, 1500 * dt));
+    }
+    if (!this.wasOnGround && onGround && time - this.spawnedAt > 90) this.signalPose('land', time);
 
     // Terminal velocity is enforced here so the tuning panel can change it.
     this.body.setMaxVelocity(TUNING.maxRun * 2.2, TUNING.maxFall);
@@ -96,9 +122,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.buffer = 0;
         this.coyote = 0;
         this.jumpCutDone = false;
+        this.signalPose('takeoff', time);
       } else if (this.tryAirJump()) {
         this.buffer = 0;
         this.jumpCutDone = false;
+        this.signalPose('takeoff', time);
       }
     }
 
@@ -120,6 +148,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // --- invulnerability blink -------------------------------------------
     this.setAlpha(this.isInvulnerable(time) ? 0.45 + 0.25 * Math.sin(time / 55) : 1);
+    this.wasOnGround = onGround && this.body.velocity.y >= 0;
   }
 
   /** A stomp bounce. Refills the jump so chaining feels good. */

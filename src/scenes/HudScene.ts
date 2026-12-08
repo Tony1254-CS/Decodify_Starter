@@ -4,6 +4,8 @@ import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
+import { sound } from '@/systems/SoundManager';
+import { TUNING } from '@/config/physics';
 import { TouchControls } from '@/ui/TouchControls';
 
 /**
@@ -20,6 +22,11 @@ export class HudScene extends Phaser.Scene {
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
+  private routing!: Phaser.GameObjects.Text;
+  private signalStatus!: Phaser.GameObjects.Text;
+  private aiStatus!: Phaser.GameObjects.Text;
+  private bridgeBar!: Phaser.GameObjects.Rectangle;
+  private stunBar!: Phaser.GameObjects.Rectangle;
 
   constructor() {
     super(SCENES.HUD);
@@ -30,7 +37,7 @@ export class HudScene extends Phaser.Scene {
     const level = getLevel(this.levelId);
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, 54, 0x0b1220, 0.5)
+      .rectangle(0, 0, GAME.WIDTH, 108, 0x0b1220, 0.86)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
@@ -88,6 +95,24 @@ export class HudScene extends Phaser.Scene {
       .setAlpha(0);
 
     this.refreshStats();
+    this.routing = this.add
+      .text(24, 57, '', { fontFamily: GAME.MONO, fontSize: '14px' })
+      .setDepth(DEPTH.hud);
+    this.signalStatus = this.add
+      .text(24, 82, '', { fontFamily: GAME.MONO, fontSize: '12px', color: '#dbe7ff' })
+      .setDepth(DEPTH.hud);
+    this.aiStatus = this.add
+      .text(GAME.WIDTH - 24, 82, '', { fontFamily: GAME.MONO, fontSize: '11px', color: '#ffd166' })
+      .setOrigin(1, 0)
+      .setDepth(DEPTH.hud);
+    this.bridgeBar = this.add
+      .rectangle(375, 91, 100, 4, 0x7ef2d0)
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH.hud);
+    this.stunBar = this.add
+      .rectangle(500, 91, 100, 4, 0xff7a9c)
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH.hud);
 
     this.unsubscribers.push(
       bus.on('coins:changed', () => this.refreshStats()),
@@ -118,6 +143,24 @@ export class HudScene extends Phaser.Scene {
     const filled = '♥'.repeat(gameState.lives);
     const empty = '♡'.repeat(Math.max(0, 3 - gameState.lives));
     this.livesText.setText(filled + empty);
+  }
+
+  override update(): void {
+    const game = this.scene.get(SCENES.GAME);
+    const now = game.time.now;
+    const bridge = Math.max(0, gameState.bridgeActiveUntil - now);
+    const stun = Math.max(0, gameState.stunActiveUntil - now);
+    this.routing
+      .setText(
+        `WIRE ${gameState.wiring}  [JUMP → ${gameState.takeoffTarget.toUpperCase()}]  [LAND → ${gameState.landTarget.toUpperCase()}]   E/SHIFT: REWIRE`,
+      )
+      .setColor(gameState.wiring === 'A' ? '#7ef2d0' : '#ffd166');
+    this.signalStatus.setText(
+      `BRIDGE ${(bridge / 1000).toFixed(1)}s  ·  STUN ${(stun / 1000).toFixed(1)}s   [M] ${sound.isMuted ? 'MUTED' : 'SOUND'}`,
+    );
+    this.bridgeBar.setScale(Math.min(1, bridge / TUNING.bridgeDurationMs), 1);
+    this.stunBar.setScale(Math.min(1, stun / TUNING.stunDurationMs), 1);
+    this.aiStatus.setText(gameState.aiMode === 'idle' ? '' : gameState.aiLabel);
   }
 
   private showToast(text: string): void {

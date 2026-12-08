@@ -12,6 +12,12 @@ import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
 import type { Spring } from '@/entities/Spring';
+import { RelayBridge } from '@/entities/RelayBridge';
+import { SignalBarrier } from '@/entities/SignalBarrier';
+import { Checkpoint } from '@/entities/Checkpoint';
+import { Sentinel } from '@/entities/enemies/Sentinel';
+import { sound } from '@/systems/SoundManager';
+import { enhanceObservatoryNpc } from '@/ai/CircuitDirector';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
@@ -49,6 +55,9 @@ export class GameScene extends Phaser.Scene {
   private finished = false;
   private dying = false;
   private tuning?: TuningPanel;
+  private bridges: RelayBridge[] = [];
+  private barriers: SignalBarrier[] = [];
+  private checkpoints: Checkpoint[] = [];
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
 
@@ -88,8 +97,37 @@ export class GameScene extends Phaser.Scene {
     this.level = new LevelManager(this, def);
     this.level.build();
 
-    const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    const cp = gameState.checkpoint;
+    const spawn =
+      cp && cp.levelId === def.id
+        ? cp
+        : this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
+    this.bridges = this.groups.platforms
+      .getChildren()
+      .filter((p): p is RelayBridge => p instanceof RelayBridge);
+    this.barriers = this.groups.hazards
+      .getChildren()
+      .filter((p): p is SignalBarrier => p instanceof SignalBarrier);
+    this.checkpoints = this.children.list.filter((p): p is Checkpoint => p instanceof Checkpoint);
+    this.player.onSwapRequested = () => {
+      const mode = gameState.swapWiring();
+      sound.playSwap();
+      this.floatText(
+        this.player.x,
+        this.player.y - 26,
+        `WIRE ${mode}: JUMP > ${gameState.takeoffTarget.toUpperCase()}`,
+        mode === 'A' ? '#7ef2d0' : '#ffd166',
+      );
+    };
+    this.player.onSignalEvent = (source, time) => {
+      const target = gameState.fireSignal(source, time, this.player.x, this.player.y);
+      sound.playSignal(source, target);
+      this.pulseRing(this.player.x, this.player.y + 8, target === 'bridge' ? 0x7ef2d0 : 0xff7a9c);
+    };
+    for (const bridge of this.bridges) bridge.syncSignal(this.time.now, this.player.body);
+    for (const barrier of this.barriers) barrier.syncSignal(this.time.now);
+    sound.setMusic(true);
 
     this.setupCamera();
     this.setupCollisions();
@@ -108,8 +146,27 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.bindKeys();
+    enhanceObservatoryNpc(this, gameState.attemptToken);
+    let pausedAt = 0;
+    const onPause = () => {
+      pausedAt = this.game.loop.time;
+      sound.setMusic(false);
+    };
+    const onResume = () => {
+      const elapsed = this.game.loop.time - pausedAt;
+      if (gameState.bridgeActiveUntil > pausedAt) gameState.bridgeActiveUntil += elapsed;
+      if (gameState.stunActiveUntil > pausedAt) gameState.stunActiveUntil += elapsed;
+      input.clearTransient();
+      sound.setMusic(true);
+    };
+    this.events.on('pause', onPause);
+    this.events.on('resume', onResume);
 
     this.events.once('shutdown', () => {
+      this.events.off('pause', onPause);
+      this.events.off('resume', onResume);
+      sound.setMusic(false);
+      gameState.attemptToken += 1;
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
       this.tuning = undefined;
@@ -125,6 +182,12 @@ export class GameScene extends Phaser.Scene {
     if (this.finished || this.dying) return;
 
     this.player.update(time, delta);
+    for (const bridge of this.bridges) bridge.syncSignal(time, this.player.body);
+    for (const barrier of this.barriers) barrier.syncSignal(time);
+    for (const cp of this.checkpoints) {
+      if (this.physics.overlap(this.player, cp) && cp.activate(this.levelDef.id))
+        sound.playCheckpoint();
+    }
     this.carryRiders();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
@@ -142,7 +205,12 @@ export class GameScene extends Phaser.Scene {
 
   private setupCollisions(): void {
     this.physics.add.collider(this.player, this.level.solids);
-    this.physics.add.collider(this.player, this.level.oneways);
+    this.physics.add.collider(
+      this.player,
+      this.level.oneways,
+      undefined,
+      () => !this.player.isDroppingThrough(this.time.now),
+    );
     this.physics.add.collider(this.player, this.groups.platforms);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
@@ -181,7 +249,14 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      if (!this.finished) {
+        gameState.clearCheckpoint();
+        this.scene.restart({ levelId: this.levelDef.id });
+      }
+    });
+    this.input.keyboard?.on('keydown-M', () => {
+      sound.toggleMute();
+      bus.emit('toast', { text: sound.isMuted ? 'SOUND MUTED' : 'SOUND ON' });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -194,6 +269,15 @@ export class GameScene extends Phaser.Scene {
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
+    gameState.collected.add(String(coin.getData('rewardId')));
+    if (coin.bonusScore > 0) gameState.addScore(coin.bonusScore);
+    if (coin.isRelayCapacitor) {
+      gameState.fireBothSignals(this.time.now, coin.x, coin.y);
+      this.player.bounce(480);
+      sound.playRelay();
+      this.floatText(coin.x, coin.y - 24, 'BRIDGE + STUN! +50', '#7ef2d0');
+      this.pulseRing(coin.x, coin.y, 0x7ef2d0);
+    } else sound.playCoin();
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
@@ -202,17 +286,30 @@ export class GameScene extends Phaser.Scene {
 
     const player = this.player;
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
+    if (enemy instanceof Sentinel && !enemy.isStunned(this.time.now) && stomping) {
+      player.body.y = enemy.body.top - player.body.height - 1;
+      player.body.updateCenter();
+      player.bounce(360);
+      this.floatText(enemy.x, enemy.y - 32, 'SHIELDED! STUN FIRST', '#ffd166');
+      return;
+    }
 
     if (stomping) {
       enemy.kill();
       player.bounce();
       gameState.addScore(enemy.points);
+      gameState.collected.add(String(enemy.getData('rewardId')));
+      sound.playStomp();
+      this.floatText(enemy.x, enemy.y - 26, `+${enemy.points}`, '#ffd166');
+      this.physics.world.pause();
+      this.time.delayedCall(45, () => this.physics.world.resume());
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
       return;
     }
 
     if (!player.hurt(enemy.x, this.time.now)) return;
+    sound.playHurt();
     this.burst(player.x, player.y, 0xff6b6b, 5);
     if (!gameState.loseLife()) this.gameOver();
   }
@@ -223,6 +320,7 @@ export class GameScene extends Phaser.Scene {
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
     player.springBounce();
+    sound.playSpring();
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
@@ -233,6 +331,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = true;
 
     this.player.kill();
+    sound.playHurt();
     const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
 
@@ -252,6 +351,7 @@ export class GameScene extends Phaser.Scene {
     this.finished = true;
 
     this.player.body.setVelocity(0, 0);
+    sound.playVictory();
     this.player.body.enable = false;
 
     save.recordBest(this.levelDef.id, {
@@ -294,6 +394,7 @@ export class GameScene extends Phaser.Scene {
   private pauseGame(): void {
     if (this.finished || this.dying) return;
     this.scene.pause();
+    sound.setMusic(false);
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }
 
@@ -352,5 +453,35 @@ export class GameScene extends Phaser.Scene {
     emitter.setDepth(DEPTH.effects);
     emitter.explode(quantity);
     this.time.delayedCall(700, () => emitter.destroy());
+  }
+
+  private floatText(x: number, y: number, text: string, color: string): void {
+    const label = this.add
+      .text(x, y, text, {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color,
+        stroke: '#0b1220',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.effects);
+    this.tweens.add({
+      targets: label,
+      y: y - 36,
+      alpha: 0,
+      duration: 950,
+      onComplete: () => label.destroy(),
+    });
+  }
+  private pulseRing(x: number, y: number, color: number): void {
+    const ring = this.add.circle(x, y, 12).setStrokeStyle(3, color).setDepth(DEPTH.effects);
+    this.tweens.add({
+      targets: ring,
+      scale: 5,
+      alpha: 0,
+      duration: 360,
+      onComplete: () => ring.destroy(),
+    });
   }
 }

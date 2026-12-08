@@ -10,6 +10,8 @@ import { TUNING_KEY } from './game';
  * See docs/TUNING.md for what each knob does and how to tune it.
  */
 export const TUNING = {
+  bridgeDurationMs: 2600,
+  stunDurationMs: 2400,
   // TODO(workshop): tune these with the `~` panel, then paste your values here
   // (challenge 5).
   /** Downward acceleration, px/s². Arcade physics world gravity. */
@@ -61,6 +63,8 @@ export interface TuningMeta {
 
 /** Order here is the order shown in the tuning panel. */
 export const TUNING_META: Record<TuningKey, TuningMeta> = {
+  bridgeDurationMs: { label: 'bridge window (ms)', step: 100, min: 800, max: 6000 },
+  stunDurationMs: { label: 'stun window (ms)', step: 100, min: 800, max: 6000 },
   gravity: { label: 'gravity', step: 50, min: 400, max: 4000 },
   maxFall: { label: 'max fall speed', step: 50, min: 200, max: 2000 },
   runAccel: { label: 'run accel', step: 100, min: 200, max: 6000 },

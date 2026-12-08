@@ -4,6 +4,33 @@ import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { Walker } from '@/entities/enemies/Walker';
+import { RelayBridge } from '@/entities/RelayBridge';
+import { Sentinel } from '@/entities/enemies/Sentinel';
+import { RelayCapacitor } from '@/entities/RelayCapacitor';
+import { Checkpoint } from '@/entities/Checkpoint';
+import { SignalBarrier } from '@/entities/SignalBarrier';
+
+registerEntity(
+  'bridge.relay',
+  (scene, spec) => new RelayBridge(scene, spec.x, spec.y, { invert: Boolean(spec.invert) }),
+);
+registerEntity('enemy.sentinel', (scene, spec) => new Sentinel(scene, spec.x, spec.y));
+registerEntity('item.relay', (scene, spec) => new RelayCapacitor(scene, spec.x, spec.y));
+registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
+registerEntity('hazard.barrier', (scene, spec) => new SignalBarrier(scene, spec.x, spec.y));
+for (const [type, name, tint] of [
+  ['npc.ada', 'Ada', 0x7ef2d0],
+  ['npc.oracle', 'Oracle', 0xffd166],
+] as const) {
+  registerEntity(type, (scene, spec) =>
+    new Npc(scene, spec.x, spec.y, {
+      name: String(spec.name ?? name),
+      lines: Array.isArray(spec.lines)
+        ? spec.lines.map(String)
+        : ['Every jump and landing fires a signal.', 'Press E or Shift to swap your suit wires!'],
+    }).setTint(tint),
+  );
+}
 
 /**
  * ┌──────────────────────────────────────────────────────────────────┐

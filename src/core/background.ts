@@ -8,6 +8,20 @@ import type { Theme } from '@/types';
  */
 export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
   scene.cameras.main.setBackgroundColor(theme.sky);
+  if (theme.sky < 0x400000) {
+    const stars = scene.add
+      .graphics()
+      .setScrollFactor(0.05)
+      .setDepth(DEPTH.hills - 2);
+    stars.lineStyle(1, theme.accent, 0.22);
+    for (let i = 0; i < 65; i++) {
+      const x = (i * 137 + 31) % (GAME.WIDTH + widthPx * 0.05);
+      const y = 24 + ((i * 79) % 295);
+      stars.fillStyle(theme.cloud, 0.35 + (i % 4) * 0.15);
+      stars.fillCircle(x, y, i % 5 === 0 ? 2 : 1);
+      if (i % 5 === 0) stars.lineBetween(x, y, x + 47, y + 25);
+    }
+  }
 
   // Sun / moon, pinned to the camera.
   const sun = scene.add
