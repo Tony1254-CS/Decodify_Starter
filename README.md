@@ -74,6 +74,8 @@ Jump/landing squash, output pulse rings, 45ms stomp hitstop, camera shake and fl
 
 ## Judge verification: live AI and offline proof
 
+For direct Groq access during local development, set `GROQ_API_KEY` in the untracked `.env.local`, keep `VITE_AI_BASE_URL=/llm/v1`, and set `VITE_AI_MODEL` to a model available to your Groq account (for example `openai/gpt-oss-20b`). Restart Vite. The local proxy injects the key server-side; leave `VITE_AI_API_KEY` empty. This dev-server configuration is not a production backend: deployed sites need a server-side proxy of their own.
+
 1. Run a local OpenAI-compatible gateway on port 3001, or set FREELLMAPI_URL to its origin in an untracked .env.local. Run npm run dev. Requests use /llm/v1/chat/completions through Vite's /llm proxy. Set VITE_AI_MODEL if needed. Avoid placing a private provider key in VITE variables: those are browser-visible; keep provider credentials in the gateway.
 2. On Level Select press G. The UI shows Composing Circuit with a strict three-second budget. A valid gateway reply is dimension/entity bounded, repaired, structurally validated, registered as ai-architect and marked AI ARCHITECT LIVE. Campaign NPCs request short contextual hints in the background and show AI ORACLE LIVE when successful.
 3. Turn off the gateway and remove .env.local, then restart Vite. The campaign still boots and plays; authored NPC lines remain. Press G: the empty/offline response, invalid output or timeout uses the deterministic 52x17 module composer and displays OFFLINE COMPOSER with its seed. A stalled gateway can take up to three seconds before fallback; the offline composer itself is synchronous and intended to finish under 20ms on a typical desktop.

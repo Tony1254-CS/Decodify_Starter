@@ -17,13 +17,13 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       open: false,
       proxy: {
-        // Optional AI track: lets the browser reach a local OpenAI-compatible
-        // gateway (FreeLLMAPI) without CORS. The base game never calls it.
-        // Set FREELLMAPI_URL in `.env.local` to point at your gateway.
+        // Provider credentials stay in this server process, never VITE_*.
+        // GROQ_API_KEY selects Groq; otherwise use the local gateway.
         '/llm': {
-          target: env.FREELLMAPI_URL || 'http://localhost:3001',
+          target: env.GROQ_API_KEY ? 'https://api.groq.com' : env.FREELLMAPI_URL || 'http://localhost:3001',
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/llm/, ''),
+          headers: env.GROQ_API_KEY ? { Authorization: `Bearer ${env.GROQ_API_KEY}` } : undefined,
+          rewrite: (path) => path.replace(/^\/llm/, env.GROQ_API_KEY ? '/openai' : ''),
           // An unavailable optional gateway is an empty model response. Keep
           // offline play quiet in the browser while the director uses its ROM.
           configure: (proxy) => {
