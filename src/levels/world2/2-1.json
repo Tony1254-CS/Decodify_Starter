@@ -166,6 +166,12 @@
       "y": 14
     },
     {
+      "type": "enemy.drone",
+      "x": 34,
+      "y": 12,
+      "range": 3
+    },
+    {
       "type": "bridge.relay",
       "x": 37,
       "y": 15,

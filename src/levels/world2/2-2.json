@@ -13,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Final trial: switch to Wire B, trigger STUN on takeoff, and break the three-phase Relay Warden's armor.",
+  "hint": "Wire B: jump for STUN, land for BRIDGE. Stun the Warden to break its three armor phases.",
   "map": [
     "................................................................",
     "................................................................",

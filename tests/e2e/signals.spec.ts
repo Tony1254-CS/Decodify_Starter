@@ -22,6 +22,9 @@ test('level select re-entry keeps six cards inside the canvas and G composes off
   page,
 }) => {
   await selectScreen(page);
+  await expect
+    .poll(() => page.evaluate(() => window.__DECODIFY__!.sound.get('music-menu')?.isPlaying))
+    .toBe(true);
   await page.keyboard.press('u');
   await page.waitForTimeout(150);
   await page.keyboard.press('u');
@@ -62,6 +65,32 @@ test('level select re-entry keeps six cards inside the canvas and G composes off
   await page.screenshot({ path: 'test-results/observatory-offline-stage.png' });
 });
 
+test('the hovering drone freezes and can only be stomped during STUN', async ({ page }) => {
+  await selectScreen(page);
+  await page.keyboard.press('u');
+  await page.waitForTimeout(100);
+  await page.keyboard.press('4');
+  await page.waitForFunction(() => {
+    const game = window.__DECODIFY__;
+    return game?.scene.isActive('Game') &&
+      (game.scene.getScene('Game') as GameScene).levelDef.id === '2-1';
+  });
+
+  const result = await page.evaluate(() => {
+    const scene = window.__DECODIFY__!.scene.getScene('Game') as GameScene;
+    const drone = scene.groups.enemies.getChildren().find((enemy) =>
+      enemy.getData('enemyType') === 'enemy.drone',
+    ) as { onStomp: (time: number) => string; alive: boolean } | undefined;
+    if (!drone) throw new Error('Sentinel Foundry has no signal drone');
+    const blocked = drone.onStomp(scene.time.now + 10000);
+    const stunAt = scene.time.now + 20000;
+    scene.player.onSignalEvent?.('land', stunAt);
+    const defeated = drone.onStomp(stunAt);
+    return { blocked, defeated, alive: drone.alive };
+  });
+  expect(result).toEqual({ blocked: 'blocked', defeated: 'defeated', alive: false });
+});
+
 test('rewiring changes live outputs, checkpoint rollback consumes banked coins, and mute persists', async ({
   page,
 }) => {
@@ -92,15 +121,20 @@ test('rewiring changes live outputs, checkpoint rollback consumes banked coins, 
     scene.player.onSignalEvent = (source, time) => {
       original?.(source, time);
       if (source === 'takeoff') scene.registry.set('test:jumpStunned', sentinel.isStunned(time));
-      if (source === 'land') scene.events.once('postupdate', () => {
-        const bridge = scene.groups.platforms.getChildren()[0] as Phaser.Physics.Arcade.Image;
-        scene.registry.set('test:landBridged', !bridge.body!.checkCollision.none);
-      });
     };
   });
   await page.keyboard.down('Space');
   await expect.poll(() => page.evaluate(() => window.__DECODIFY__!.registry.get('test:jumpStunned'))).toBe(true);
   await page.keyboard.up('Space');
+  await page.evaluate(() => {
+    const scene = window.__DECODIFY__!.scene.getScene('Game') as GameScene;
+    const signalAt = scene.time.now + 2500;
+    scene.player.onSignalEvent?.('land', signalAt);
+    const bridge = scene.groups.platforms.getChildren()[0] as Phaser.Physics.Arcade.Image;
+    (bridge as Phaser.Physics.Arcade.Image & { syncSignal?: (time: number, body: Phaser.Physics.Arcade.Body) => void })
+      .syncSignal?.(signalAt, scene.player.body);
+    scene.registry.set('test:landBridged', !bridge.body!.checkCollision.none);
+  });
   await expect.poll(() => page.evaluate(() => window.__DECODIFY__!.registry.get('test:landBridged'))).toBe(true);
   await page.evaluate(() => {
     const scene = window.__DECODIFY__!.scene.getScene('Game') as GameScene;
@@ -208,6 +242,21 @@ test('the final Relay Warden requires three STUN windows before the beacon opens
     return game?.scene.isActive('Game') &&
       (game.scene.getScene('Game') as GameScene).levelDef.id === '2-2';
   });
+  await page.waitForFunction(() => {
+    const hud = window.__DECODIFY__?.scene.getScene('Hud');
+    return hud?.children.list.some(
+      (child) => child.type === 'Text' && (child as Phaser.GameObjects.Text).text.includes('Wire B: jump'),
+    );
+  });
+  const hintTop = await page.evaluate(() => {
+    const hud = window.__DECODIFY__!.scene.getScene('Hud');
+    const hint = hud.children.list.find(
+      (child) => child.type === 'Text' && (child as Phaser.GameObjects.Text).text.includes('Wire B: jump'),
+    ) as Phaser.GameObjects.Text;
+    return hint.getBounds().top;
+  });
+  expect(hintTop).toBeGreaterThanOrEqual(54);
+  expect(hintTop).toBeLessThan(140);
 
   const before = await page.evaluate(() => {
     const scene = window.__DECODIFY__!.scene.getScene('Game') as GameScene;
@@ -248,4 +297,15 @@ test('the final Relay Warden requires three STUN windows before the beacon opens
     scene.player.body.reset(scene.level.goal!.x, scene.level.goal!.y - 30);
   });
   await page.waitForFunction(() => window.__DECODIFY__?.scene.isActive('Result'));
+  const resultBounds = await page.evaluate(() => {
+    const scene = window.__DECODIFY__!.scene.getScene('Result');
+    const text = scene.children.list.filter(
+      (child): child is Phaser.GameObjects.Text => child.type === 'Text',
+    );
+    const metrics = text.find((child) => child.text.includes('Wire swaps'));
+    const mastery = text.find((child) => child.text.includes('SIGNAL MASTERY'));
+    if (!metrics || !mastery) throw new Error('Result metrics or mastery rank is missing');
+    return { metricsBottom: metrics.getBounds().bottom, masteryTop: mastery.getBounds().top };
+  });
+  expect(resultBounds.metricsBottom).toBeLessThan(resultBounds.masteryTop);
 });

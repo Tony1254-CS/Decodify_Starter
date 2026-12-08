@@ -174,7 +174,8 @@ export class LevelManager {
         spec.type === 'enemy.walker' ||
         spec.type === 'enemy.sentinel' ||
         spec.type === 'enemy.warden';
-      if (persistentReward && gameState.hasCollectedReward(rewardId)) continue;
+      const persistentDrone = spec.type === 'enemy.drone';
+      if ((persistentReward || persistentDrone) && gameState.hasCollectedReward(rewardId)) continue;
 
       const world = {
         ...spec,

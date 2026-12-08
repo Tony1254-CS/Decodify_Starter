@@ -12,6 +12,7 @@ const ALLOWED_OBJECTS = new Set([
   'bridge.relay',
   'enemy.sentinel',
   'enemy.warden',
+  'enemy.drone',
   'enemy.walker',
   'hazard.barrier',
   'item.relay',

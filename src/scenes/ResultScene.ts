@@ -63,12 +63,12 @@ export class ResultScene extends Phaser.Scene {
         ];
 
     this.add
-      .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
+      .text(GAME.WIDTH / 2, 204, lines.join('\n'), {
         fontFamily: GAME.MONO,
         fontSize: '17px',
         color: '#dbe7ff',
         align: 'center',
-        lineSpacing: 8,
+        lineSpacing: 5,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
@@ -78,7 +78,7 @@ export class ResultScene extends Phaser.Scene {
       this.add
         .text(
           GAME.WIDTH / 2,
-          316,
+          328,
           `SIGNAL MASTERY  ${computeMasteryRank(data.coins, available)}   ·   ${data.coins}/${available} collectibles`,
           {
             fontFamily: GAME.MONO,

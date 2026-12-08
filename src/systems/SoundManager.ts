@@ -1,4 +1,5 @@
 import type { SignalSource, SignalTarget } from '@/types';
+import { backgroundMusic } from '@/systems/BackgroundMusic';
 
 const MUTE_KEY = 'decodify.muted.v1';
 
@@ -21,6 +22,7 @@ export class SoundManager {
   toggleMute(): boolean {
     this.muted = !this.muted;
     this.saveMuteFlag(this.muted);
+    backgroundMusic.setMuted(this.muted);
     return this.muted;
   }
 

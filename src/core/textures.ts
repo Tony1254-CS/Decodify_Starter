@@ -17,6 +17,7 @@ export const TEX = {
   hero: 'hero',
   walker: 'walker',
   sentinel: 'sentinel',
+  drone: 'signal-drone',
   npc: 'npc',
   coin: 'coin',
   goal: 'goal',
@@ -550,6 +551,43 @@ function drawSentinel(ctx: Ctx): void {
   frame(32, 2);
 }
 
+function drawSignalDrone(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, rotorWidth: number, glowAlpha: number) => {
+    ctx.fillStyle = '#9fb4cc';
+    ctx.fillRect(ox + 15, 4, 2, 5);
+    ctx.fillStyle = '#dbe7ff';
+    rounded(ctx, ox + 16 - rotorWidth / 2, 3, rotorWidth, 3, 1.5);
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(126, 242, 208, ${glowAlpha})`;
+    circle(ctx, ox + 16, 26, 4.5);
+    ctx.fill();
+
+    ctx.fillStyle = '#233246';
+    rounded(ctx, ox + 5, 9, 22, 15, 7);
+    ctx.fill();
+    ctx.fillStyle = '#364966';
+    rounded(ctx, ox + 7, 10, 18, 6, 4);
+    ctx.fill();
+    ctx.fillStyle = '#0d1117';
+    rounded(ctx, ox + 8, 13, 16, 7, 3);
+    ctx.fill();
+    ctx.fillStyle = '#ef476f';
+    circle(ctx, ox + 13, 16.5, 2.2);
+    ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    circle(ctx, ox + 12.4, 15.9, 0.8);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(13, 17, 23, 0.65)';
+    ctx.lineWidth = 1;
+    rounded(ctx, ox + 5, 9, 22, 15, 7);
+    ctx.stroke();
+  };
+  frame(0, 22, 0.45);
+  frame(32, 10, 0.85);
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
@@ -574,6 +612,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
   makeCanvas(scene, TEX.sentinel, 64, 32, drawSentinel);
+  makeCanvas(scene, TEX.drone, 64, 32, drawSignalDrone);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
@@ -588,6 +627,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
 
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.sentinel, 2, 32);
+  addStripFrames(scene, TEX.drone, 2, 32);
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

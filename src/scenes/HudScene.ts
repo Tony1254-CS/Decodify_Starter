@@ -121,14 +121,14 @@ export class HudScene extends Phaser.Scene {
       .on('pointerdown', () => this.pauseGame());
 
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 74, '', {
+      .text(GAME.WIDTH / 2, 78, '', {
         fontFamily: GAME.FONT,
         fontSize: '15px',
         color: '#ffffff',
         backgroundColor: '#0b1220dd',
         padding: { x: 14, y: 8 },
         align: 'center',
-        wordWrap: { width: 660 },
+        wordWrap: { width: 780 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud)

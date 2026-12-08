@@ -25,7 +25,7 @@ Collecting a mid-air **Relay Capacitor** (`item.relay`, `+50 pts`) fires **both 
 | Jump (fires `TAKEOFF` signal) | `Space`, `W`, `Z`, or `↑` |
 | Drop-Through `=` Platforms / Fast-Fall | `S` or `↓` |
 | Swap Wires (`Wire A` ↔ `Wire B`) | `E`, `C`, `X`, or `Shift` (or touch `⇄`) |
-| Mute / Unmute Web Audio Synth | `M` (or click `[M:ON]` on HUD) |
+| Mute / Unmute music and effects | `M` (or click `[M:ON]` on HUD) |
 | Pause / Resume | `Esc` or `P` |
 | Restart Level (clears checkpoint) | `R` |
 | Unlock All Campaign Levels (Judge Shortcut) | `U` on Level Select |
@@ -42,7 +42,7 @@ Collecting a mid-air **Relay Capacitor** (`item.relay`, `+50 pts`) fires **both 
 - **`1-3` — Relay Cascade** (`cyber`): Combines `STUN`-disarmed `SignalBarrier` laser gates with `S`/`↓` one-way drop-through & fast-fall routes.
 
 ### World 2 · Beacon Core
-- **`2-1` — Sentinel Foundry** (`cave`): Introduces inverted `RelayBridge` spans (`invert: true`) alongside multi-barrier Sentinel gauntlets.
+- **`2-1` — Sentinel Foundry** (`cave`): Introduces inverted relay spans, multi-barrier Sentinel gauntlets, and a STUN-sensitive hover drone.
 - **`2-2` — The Observatory Beacon** (`void`): Finale stage chaining aerial Relay Capacitors across normal and inverted relays.
 
 ### AI Bonus Stage (`[G]`)
@@ -60,7 +60,7 @@ Collecting a mid-air **Relay Capacitor** (`item.relay`, `+50 pts`) fires **both 
 - `checkpoint` (`src/entities/Checkpoint.ts`): Restore beacons that snapshot respawn coordinates and run score/coins (preventing score-farming on death).
 - `enemy.warden` (`src/entities/enemies/RelayWarden.ts`): Three-phase final encounter that speeds up as its armor is broken; each hit requires a live STUN window, and the beacon stays sealed until the Warden is defeated.
 - **Signal Mastery ranks:** Completed stages earn S/A/B ranks from collectible completion; level select shows best rank and score for replay targets.
-- **Procedural Canvas 2D Art & Web Audio Synth:** All sprites, themed tiles (`meadow`, `dusk`, `cyber`, `cave`, `void`), starfields, and multi-note synth SFX (`src/systems/SoundManager.ts`) are 100% self-contained in TypeScript with zero external copyrighted assets.
+- **Procedural Art, Music & Effects:** Sprites and themed tiles are generated at runtime. Original procedural music loops follow menu and level themes; the Web Audio synth supplies gameplay effects, with one `M` toggle for both.
 
 ---
 

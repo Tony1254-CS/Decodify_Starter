@@ -9,6 +9,7 @@ import { RelayCapacitor } from '@/entities/RelayCapacitor';
 import { SignalBarrier } from '@/entities/SignalBarrier';
 import { Sentinel } from '@/entities/enemies/Sentinel';
 import { RelayWarden } from '@/entities/enemies/RelayWarden';
+import { SignalDrone } from '@/entities/enemies/SignalDrone';
 import { Walker } from '@/entities/enemies/Walker';
 
 /**
@@ -63,6 +64,10 @@ registerEntity('enemy.sentinel', (scene, spec) => new Sentinel(scene, spec.x, sp
 
 registerEntity('enemy.warden', (scene, spec) =>
   new RelayWarden(scene, spec.x, spec.y, Number(spec.range ?? 4)),
+);
+
+registerEntity('enemy.drone', (scene, spec) =>
+  new SignalDrone(scene, spec.x, spec.y, Number(spec.range ?? 3)),
 );
 
 registerEntity('item.relay', (scene, spec) => new RelayCapacitor(scene, spec.x, spec.y));

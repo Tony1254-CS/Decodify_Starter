@@ -24,6 +24,7 @@ import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { save } from '@/systems/SaveManager';
 import { sound } from '@/systems/SoundManager';
+import { backgroundMusic } from '@/systems/BackgroundMusic';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { LevelDef, RunResult } from '@/types';
 
@@ -82,6 +83,7 @@ export class GameScene extends Phaser.Scene {
     this.platformPrev.clear();
     this.lastWardenSealHintAt = 0;
     gameState.startLevel(def.id);
+    backgroundMusic.play(this, backgroundMusic.forTheme(def.theme), sound.isMuted);
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;

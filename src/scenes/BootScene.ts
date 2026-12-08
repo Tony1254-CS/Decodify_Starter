@@ -7,6 +7,8 @@ import { createBackground } from '@/core/background';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
+import { backgroundMusic } from '@/systems/BackgroundMusic';
+import { sound } from '@/systems/SoundManager';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -39,6 +41,7 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
+    backgroundMusic.preload(this);
     // Ready-made examples live in public/assets/demo-*.png. Uncomment to try
     // them before drawing your own (see docs/CHARACTERS.md).
     // this.load.spritesheet('demo-hero', 'assets/demo-hero.png', {
@@ -155,6 +158,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private play(): void {
+    backgroundMusic.play(this, backgroundMusic.forTheme('menu'), sound.isMuted);
     this.scene.start(SCENES.LEVEL_SELECT);
   }
 

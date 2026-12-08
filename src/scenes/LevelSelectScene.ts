@@ -6,6 +6,8 @@ import { createBackground } from '@/core/background';
 import { WORLDS } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
+import { backgroundMusic } from '@/systems/BackgroundMusic';
+import { sound } from '@/systems/SoundManager';
 import { computeMasteryRank, maxCollectiblesInLevel } from '@/utils/levelMastery';
 import type { LevelDef } from '@/types';
 
@@ -33,6 +35,7 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    backgroundMusic.play(this, backgroundMusic.forTheme('menu'), sound.isMuted);
     this.cards = [];
     this.selected = 0;
     this.architectBusy = false;
