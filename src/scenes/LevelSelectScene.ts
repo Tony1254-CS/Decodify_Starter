@@ -3,7 +3,7 @@ import { GAME, SCENES, viewport } from '@/config/game';
 import { resolveTheme, resolveThemeVisuals } from '@/config/theme';
 import { AUDIO, audio } from '@/core/audio';
 import { createBackground } from '@/core/background';
-import { WORLDS, type World } from '@/levels/worlds';
+import { allLevels, WORLDS, type World } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { createAudioPill } from '@/ui/AudioToggle';
@@ -36,9 +36,38 @@ export class LevelSelectScene extends Phaser.Scene {
     audio.playMusic(this, AUDIO.musicMenu);
 
     const { w, h, cx } = viewport(this);
-    const theme = resolveTheme('meadow');
-    createBackground(this, theme, w);
+    const theme = resolveTheme('crystal');
+    createBackground(this, theme, w, 'crystal');
     createAudioPill(this, w - 72, 26);
+
+    // Top-left clickable Back pill
+    const backBg = this.add
+      .rectangle(0, 0, 108, 26, 0x16202e, 0.88)
+      .setStrokeStyle(1.5, 0xffffff, 0.25);
+    const backLabel = this.add
+      .text(0, 0, '← BACK (ESC)', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: '#dbe7ff',
+      })
+      .setOrigin(0.5);
+    const backPill = this.add
+      .container(70, 26, [backBg, backLabel])
+      .setSize(108, 26)
+      .setInteractive({ useHandCursor: true });
+    backPill.on('pointerover', () => {
+      backBg.setFillStyle(0x233246, 0.96);
+      audio.playUiMove(this);
+    });
+    backPill.on('pointerout', () => backBg.setFillStyle(0x16202e, 0.88));
+    backPill.on('pointerdown', () => {
+      audio.playUiMove(this);
+      this.scene.start(SCENES.TITLE);
+    });
+
+    const levels = allLevels();
+    const totalMax = levels.reduce((sum, l) => sum + maxCoinsInLevel(l), 0);
+    const totalCollected = levels.reduce((sum, l) => sum + (save.bestFor(l.id)?.coins ?? 0), 0);
 
     this.add
       .text(cx, 46, 'Choose a Level', {
@@ -46,19 +75,24 @@ export class LevelSelectScene extends Phaser.Scene {
         fontSize: '38px',
         fontStyle: 'bold',
         color: '#ffffff',
-        stroke: '#1b2430',
+        stroke: '#0b1220',
         strokeThickness: 8,
       })
       .setOrigin(0.5);
 
     this.add
-      .text(cx, 82, 'Beat a stage to unlock the next · Collect all coins for Rank S', {
-        fontFamily: GAME.FONT,
-        fontSize: '14px',
-        color: '#ffffff',
-        stroke: '#16202e',
-        strokeThickness: 4,
-      })
+      .text(
+        cx,
+        82,
+        `Campaign Coins: ${totalCollected}/${totalMax}  ·  Beat a stage to unlock the next`,
+        {
+          fontFamily: GAME.FONT,
+          fontSize: '14px',
+          color: '#dbe7ff',
+          stroke: '#0b1220',
+          strokeThickness: 4,
+        },
+      )
       .setOrigin(0.5);
 
     const worldStartY = Math.max(122, h * 0.22);
