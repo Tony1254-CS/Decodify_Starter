@@ -1,19 +1,69 @@
 # Decodify — Rewire Your Next Move
 
-**Decodify** is an expanded 2D Phaser 3 + TypeScript platformer built for the **Decode December: Online Preliminary Hackathon**.
+**Play Live:** https://decodify-starter-blush.vercel.app/
 
-Inside a damaged Signal Observatory, your suit routes physical movement triggers (**TAKEOFF** on jump, **LAND** on touchdown) to two Observatory actuators (**BRIDGE** and **STUN**). Swap your wires mid-air to solidify energy bridges, freeze shielded Sentinels, disarm laser barriers, and restore the main beacon.
+**Decodify** turns ordinary platformer movement into a live **2×2 signal-routing puzzle**. Inside a failing Signal Observatory, every **TAKEOFF** (jump) and **LAND** (touchdown) sends an electrical pulse down one of two rewireable suit channels—**BRIDGE** (`2.6s`) or **STUN** (`2.4s`). Swap your wiring mid-air to solidify energy spans, freeze armored drones, disarm plasma gates, and break the final three-phase Relay Warden.
 
 ---
 
-## Core Mechanic: 2×2 Signal Router
+## Judge Quick-Start (60-Second Tour)
 
-| Wiring Mode | `TAKEOFF` (Jump) | `LAND` (Touchdown) | Best Used For |
+1. Open **[the live build](https://decodify-starter-blush.vercel.app/)** (or run `npm install && npm run dev`) and press **`Enter`** twice to reach **Level Select**.
+2. Press **`U`** on Level Select to unlock all 5 campaign stages immediately.
+3. Jump into **`1-1`** to feel **Wire A** (`Jump → BRIDGE`, `Land → STUN`), then press **`E` / `Shift`** to flip to **Wire B** (`Jump → STUN`, `Land → BRIDGE`).
+4. Press **`U`** -> **`5`** to jump straight into **`2-2` (The Observatory Beacon)** and fight the three-phase **Relay Warden** boss.
+5. Press **`G`** (or select the 6th card) to open the **AI Circuit Architect** mode picker (`1` Relay Lab, `2` Signal Parasite, `3` Warden Arena)—instantly demonstrating deterministic offline stage generation on static hosting or live LLM composition with a local gateway.
+
+---
+
+## Core Mechanic: The 2×2 Signal Router
+
+| Wiring Mode | `TAKEOFF` (Jump) | `LAND` (Touchdown) | Tactical Role |
 | :--- | :--- | :--- | :--- |
-| **Wire A** *(Cyan, Default)* | **BRIDGE** (`2.6s`) | **STUN** (`2.4s`) | Crossing relay chasms on jump, freezing Sentinels on landing |
-| **Wire B** *(Amber, `E`/`Shift`)* | **STUN** (`2.4s`) | **BRIDGE** (`2.6s`) | Disarming laser gates & Sentinels mid-leap, powering inverted spans |
+| **Wire A** *(Cyan, Default)* | **BRIDGE** (`2.6s`) | **STUN** (`2.4s`) | Cross relay chasms on takeoff; emit an EMP wave on touchdown |
+| **Wire B** *(Amber, `E` / `Shift`)* | **STUN** (`2.4s`) | **BRIDGE** (`2.6s`) | Stun Sentinels & disarm gates mid-leap; power inverted spans safely |
 
-Collecting a mid-air **Relay Capacitor** (`item.relay`, `+50 pts`) fires **both `BRIDGE` and `STUN`** simultaneously and bounces you upward for aerial chains.
+- **Drop-Through & Fast-Fall (`S` / `↓`):** Drop cleanly through one-way (`=`) platforms (`190ms` window) or accelerate downward mid-air to trigger a **LAND** pulse on command.
+- **Relay Capacitor (`item.relay`, `+50 pts`):** Mid-air pickup that fires **both `BRIDGE` and `STUN`** simultaneously and launches you upward (`480 px/s`) for aerial chains.
+- **Inverted Amber Relays (`invert: true`):** Solid while **BRIDGE** is **off**, turning intangible when energized—forcing deliberate Wire B routing before you leap.
+
+---
+
+## Campaign & Bonus Stages
+
+### World 1 · Outer Observatory
+| Stage | Name | Theme | Focus & Mechanics |
+| :--- | :--- | :--- | :--- |
+| **`1-1`** | Signal Calibration | `meadow` | Introduces `RelayBridge` chasms, `RelayCapacitor` boosts, `Checkpoint` beacons, and shielded `Sentinel` drones. |
+| **`1-2`** | Cross-Wired | `dusk` | Teaches mid-run `E` / `Shift` wire swapping across moving platforms and wide chasms. |
+| **`1-3`** | Relay Cascade | `cyber` | Combines `STUN`-disarmed `SignalBarrier` laser gates with `S` / `↓` drop-through and fast-fall routes. |
+
+### World 2 · Beacon Core
+| Stage | Name | Theme | Focus & Mechanics |
+| :--- | :--- | :--- | :--- |
+| **`2-1`** | Sentinel Foundry | `cave` | Mixes normal cyan and inverted amber relays alongside `SignalBarrier` lanes and a hovering `SignalDrone`. |
+| **`2-2`** | The Observatory Beacon | `void` | Finale combining capacitor chains, laser gates, and the three-phase **`RelayWarden`** guarding the sealed Beacon. |
+
+### AI Bonus Track
+| Stage | Name | Theme | Focus & Mechanics |
+| :--- | :--- | :--- | :--- |
+| **`ai-architect`** | AI Circuit Architect (`[G]` -> `1–3`) | `cyber` | Offers three AI challenge modes (**Relay Lab**, **Signal Parasite**, **Warden Arena**). Requests a bounded 56×17 challenge (`2.8s` abort / `3.0s` budget), repairs/validates geometry with a 120Hz jump-arc BFS (`hasReachableGoal`), and falls back deterministically to `buildOfflineArchitectStage(seed, mode)`. |
+
+---
+
+## Custom Entities & Progression
+
+| Entity / Feature | Source | Behavior |
+| :--- | :--- | :--- |
+| **`bridge.relay`** (`RelayBridge`) | [src/entities/RelayBridge.ts](src/entities/RelayBridge.ts) | 96px solid-state platform (`cyan` normal, `amber` when `invert: true`) with expiry warning tint and anti-wedge player clearance. |
+| **`enemy.sentinel`** (`Sentinel`) | [src/entities/enemies/Sentinel.ts](src/entities/enemies/Sentinel.ts) | Armored patrol drone (`+150 pts`). Bounces top-stomps while shielded; must be frozen by **STUN** first. |
+| **`enemy.drone`** (`SignalDrone`) | [src/entities/enemies/SignalDrone.ts](src/entities/enemies/SignalDrone.ts) | Hovering aerial drone (`+180 pts`) that only drops its shield during an active **STUN** pulse. |
+| **`enemy.parasite`** (`SignalParasite`) | [src/entities/enemies/SignalParasite.ts](src/entities/enemies/SignalParasite.ts) | Adaptive AI-mode enemy (`+220 pts`) that tracks repeated `takeoff` or `land` pulses, telegraphs an interception warning, steals a repeated signal if un-stunned, and drops shield during **STUN**. |
+| **`enemy.warden`** (`RelayWarden`) | [src/entities/enemies/RelayWarden.ts](src/entities/enemies/RelayWarden.ts) | 3-HP finale boss (`+100 pts` per armor break, `+500 pts` defeat). Escalates speed and hop height across phases, only takes damage during **STUN**, and keeps the `2-2` Beacon sealed until defeated. |
+| **`hazard.barrier`** (`SignalBarrier`) | [src/entities/SignalBarrier.ts](src/entities/SignalBarrier.ts) | Lethal plasma barrier disarmed while **STUN** is active. |
+| **`item.relay`** (`RelayCapacitor`) | [src/entities/RelayCapacitor.ts](src/entities/RelayCapacitor.ts) | Aerial orb (`+50 pts`) firing **BRIDGE + STUN** together with an upward boost. |
+| **`checkpoint`** (`Checkpoint`) | [src/entities/Checkpoint.ts](src/entities/Checkpoint.ts) | Restore beacon that snapshots position, `coins`, `score`, `levelCoins`, and collected reward IDs so death/respawn never double-farms rewards. |
+| **Signal Mastery (`S` / `A` / `B`)** | [src/utils/levelMastery.ts](src/utils/levelMastery.ts) | Grades completed stages on collectible completion (`100% = S`, `>=60% = A`, else `B`), displayed on Result and Level Select while keeping `SaveManager`'s `{ coins, score }` schema unchanged. |
 
 ---
 
@@ -21,66 +71,54 @@ Collecting a mid-air **Relay Capacitor** (`item.relay`, `+50 pts`) fires **both 
 
 | Action | Keys / Input |
 | :--- | :--- |
-| Move Left / Right | `A` / `D` or `←` / `→` |
-| Jump (fires `TAKEOFF` signal) | `Space`, `W`, `Z`, or `↑` |
-| Drop-Through `=` Platforms / Fast-Fall | `S` or `↓` |
-| Swap Wires (`Wire A` ↔ `Wire B`) | `E`, `C`, `X`, or `Shift` (or touch `⇄`) |
-| Mute / Unmute music and effects | `M` (or click `[M:ON]` on HUD) |
-| Pause / Resume | `Esc` or `P` |
-| Restart Level (clears checkpoint) | `R` |
-| Unlock All Campaign Levels (Judge Shortcut) | `U` on Level Select |
-| Launch AI Circuit Architect Stage | `G` on Level Select |
-| Live Physics & Signal Window Tuning Panel | `~` (backtick) |
+| Move Left / Right | `A` / `D` or `←` / `→` (touch `◀` / `▶`) |
+| Jump *(fires `TAKEOFF`)* | `Space`, `W`, `Z`, or `↑` (touch `⤒`) |
+| Drop-Through `=` / Fast-Fall | `S` or `↓` (touch `↓`) |
+| Swap Wires (`Wire A` ↔ `Wire B`) | `E`, `C`, `X`, or `Shift` (touch `⇄`) |
+| Mute / Unmute Music & SFX | `M` or click **`MUSIC + SFX ON`** on the HUD |
+| Pause / Resume | `Esc` or `P` (`Q` in Pause menu quits to Level Select) |
+| Full Level Restart *(clears checkpoint)* | `R` |
+| Erase Saved Progress | `R` twice on Title screen |
+| Unlock All Stages *(Judge Shortcut)* | `U` on Level Select |
+| Launch AI Circuit Architect | `G` on Level Select, then `1–3` for mode (`Esc` cancels) |
+| Live Physics & Signal Window Tuning | `~` (backtick) |
 
 ---
 
-## Campaign Levels (`1-1` to `2-2` + AI Architect)
+## Live & Offline AI Architecture (Track E)
 
-### World 1 · Outer Observatory
-- **`1-1` — Signal Calibration** (`meadow`): Introduces `RelayBridge` crossings, `RelayCapacitor` mid-air boost, `Checkpoint` beacons, and shielded `Sentinel` drones.
-- **`1-2` — Cross-Wired** (`dusk`): Teaches `E`/`Shift` wire swapping across moving platforms and wide relay chasms.
-- **`1-3` — Relay Cascade** (`cyber`): Combines `STUN`-disarmed `SignalBarrier` laser gates with `S`/`↓` one-way drop-through & fast-fall routes.
-
-### World 2 · Beacon Core
-- **`2-1` — Sentinel Foundry** (`cave`): Introduces inverted relay spans, multi-barrier Sentinel gauntlets, and a STUN-sensitive hover drone.
-- **`2-2` — The Observatory Beacon** (`void`): Finale stage chaining aerial Relay Capacitors across normal and inverted relays.
-
-### AI Bonus Stage (`[G]`)
-- **`ai-architect` — AI Circuit Architect** (`cyber`): Requests a bounded 56×17 challenge, then checks structure and sampled jump-arc reachability. Invalid, unreachable, timed-out, or offline responses use the deterministic local composer.
-- **`2-2` — Relay Warden finale** (`void`): A three-phase guardian only takes damage during a STUN window. Switch to Wire B to route TAKEOFF to STUN, or chain a Relay Capacitor; a checkpoint protects the encounter attempt.
+1. **Client & Timeout Budget (`src/ai/client.ts`, `src/ai/CircuitDirector.ts`):**
+   - `askJson` and `askLines` support per-request `AbortController` timeouts (`2,800 ms`) wrapped in a `3,000 ms` promise budget so gameplay and scene transitions never hang.
+   - `enhanceObservatoryNpc()` attaches an `attemptToken` and checks `npc.active && scene.scene.isActive()` so late replies from an earlier attempt or exited level are safely discarded.
+2. **Server-Side Dev Proxy (`vite.config.ts`, `.env.example`):**
+   - `npm run dev` proxies `/llm/v1` to `FREELLMAPI_URL` (default `http://localhost:3001`) or directly to Groq when `GROQ_API_KEY` is placed in an untracked `.env.local` (injected server-side—never stored in `VITE_*` browser bundles or `src/`).
+   - If no gateway is running during `npm run dev`, the proxy's error handler returns HTTP `200` with `{ choices: [], error: { code: 'gateway_offline' } }` (`X-Decodify-AI: offline`) instead of stalling or crashing.
+3. **Geometry Validation & Reachability Repair (`src/utils/verifyReachability.ts`):**
+   - Every AI-generated stage is bounded (`40–64` cols, `15–17` rows, `<=80` objects), stripped of unknown entity types, validated via `validateLevel()`, checked with a 120Hz sampled jump-arc BFS (`hasReachableGoal`), auto-bridged across wide gaps, and repaired with a safe lower lane if blocked.
+4. **Offline / Static Hosting Behavior:**
+   - On static hosts (such as [decodify-starter-blush.vercel.app](https://decodify-starter-blush.vercel.app/)) or when no local gateway is running, **AI Circuit Architect** immediately falls back to `buildOfflineArchitectStage(seed)` (`AI · OFFLINE`) and authored NPC lines remain active with zero softlocks.
 
 ---
 
-## Custom Entities & Polish
+## Asset & Audio Credits
 
-- `bridge.relay` (`src/entities/RelayBridge.ts`): Normal and inverted signal-powered platforms with anti-wedge player clearance.
-- `enemy.sentinel` (`src/entities/enemies/Sentinel.ts`): Shielded patrol drones that bounce top-stomps until stunned by a `STUN` pulse (`+150 pts`).
-- `item.relay` (`src/entities/RelayCapacitor.ts`): Mid-air dual-pulse orb (`BRIDGE + STUN` + upward bounce).
-- `hazard.barrier` (`src/entities/SignalBarrier.ts`): Laser barriers disarmed while `STUN` is active.
-- `checkpoint` (`src/entities/Checkpoint.ts`): Restore beacons that snapshot respawn coordinates and run score/coins (preventing score-farming on death).
-- `enemy.warden` (`src/entities/enemies/RelayWarden.ts`): Three-phase final encounter that speeds up as its armor is broken; each hit requires a live STUN window, and the beacon stays sealed until the Warden is defeated.
-- **Signal Mastery ranks:** Completed stages earn S/A/B ranks from collectible completion; level select shows best rank and score for replay targets.
-- **Procedural Art, Music & Effects:** Sprites and themed tiles are generated at runtime. Original procedural music loops follow menu and level themes; the Web Audio synth supplies gameplay effects, with one `M` toggle for both.
+All visuals and audio are **100% original / self-generated** for Decodify with zero third-party copyrighted sprites, fonts, or audio samples:
+- **Sprites, Tiles & Parallax Backgrounds (`src/core/textures.ts`, `src/core/background.ts`):** Procedurally drawn at runtime via HTML5 Canvas 2D (`hero`, `sentinel`, `drone`, `relay-bridge`, `relay-capacitor`, `barrier`, `checkpoint`, themed `cave` / `dusk` / `cyber` / `void` tiles, and parallax starfields).
+- **Sound Effects (`src/systems/SoundManager.ts`):** Synthesized at runtime via Web Audio API oscillators (distinct musical intervals for each `TAKEOFF`/`LAND` × `BRIDGE`/`STUN` combination, wire swap, stomp, capacitor boost, checkpoint, hurt, and victory), guarded for Node/Vitest safety.
+- **Background Music (`public/audio/music-*.ogg`, `src/systems/BackgroundMusic.ts`):** Original procedural OGG loops per theme (`menu`, `meadow`, `dusk`, `cyber`, `core`) sharing the persisted `decodify.muted.v1` mute state.
 
 ---
 
-## Offline & Live AI Behavior (Track E)
+## Local Setup & Verification
 
-- **Live development mode:** `npm run dev` proxies `/llm/v1` through Vite. For Groq, set `GROQ_API_KEY` and a supported `VITE_AI_MODEL` in the ignored `.env.local`; the key stays in the dev server. For a local OpenAI-compatible gateway, set `FREELLMAPI_URL` and, if required, `FREELLMAPI_API_KEY`. Do not use `VITE_AI_API_KEY`: browser-prefixed variables are public.
-- **Bounded output:** AI level output must fit the schema and size limits, then passes the same level validator and sampled jump-arc reachability checker as the deterministic composer. Bad output falls back to the offline stage.
-- **Offline behavior:** With no gateway, the dev proxy returns an empty response; network failures, invalid replies, and 2.8-second request timeouts resolve to the seeded local composer. Authored NPC lines remain in place when AI is unavailable. Static hosting runs offline unless a separate server-side proxy is deployed.
-
----
-
-## Verification & Pre-Submission Commands
+Requires **Node.js 22.12+ LTS** (`node -v`). On Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm`.
 
 ```bash
 npm install
-npm run check      # identity check + secret scan + validate + typecheck + vitest + vite build
-npm run test:e2e   # Playwright: signal routing, checkpoint rollback, AI fallback/mock, Warden gate
+npm run dev        # Start Vite dev server (http://localhost:5173) + /llm proxy
+npm run check      # Full gate: identity check + secret scan + validate + typecheck + vitest + build
+npm run validate   # Validate all campaign level JSONs
+npm run test       # Run Vitest unit suite
+npm run build      # Typecheck and bundle dist/
+npm run test:e2e   # Run Playwright Chromium suite (requires `npx playwright install chromium`)
 ```
-
-### Recommended 3-Minute Demo Video Outline
-1. **0:00–1:15 — Gameplay:** Show a wire swap changing TAKEOFF/LAND outputs, a relay crossing, the stun gate, and the three-phase Warden fight. Demonstrate the S/A/B completion rank.
-2. **1:15–2:15 — Technical execution:** Show the pure signal-routing state, reachability repair, checkpoint reward snapshot, level data, and passing submission check.
-3. **2:15–3:00 — AI proof:** Press `G` with the local gateway enabled to show one live response, then stop the gateway and show the deterministic offline stage. Do not describe a mocked response as a live provider call.
