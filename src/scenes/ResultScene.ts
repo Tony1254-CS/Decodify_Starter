@@ -112,6 +112,18 @@ export class ResultScene extends Phaser.Scene {
       alpha: 1,
       duration: 340,
       ease: 'Back.easeOut',
+      onComplete: () => {
+        if (!complete && this.scene.isActive()) {
+          // Subtle low-power flicker on Game Over
+          this.tweens.add({
+            targets: headText,
+            alpha: 0.52,
+            duration: 90,
+            yoyo: true,
+            repeat: 2,
+          });
+        }
+      },
     });
 
     this.add
@@ -284,6 +296,19 @@ export class ResultScene extends Phaser.Scene {
       ringGfx.lineStyle(10, 0x1e293b, 0.9);
       ringGfx.strokeCircle(x, y, radius);
       if (progress > 0.01) {
+        if (!complete) {
+          // Broken fractured signal arcs on Game Over
+          ringGfx.lineStyle(8, ringStyle.hex, 0.8);
+          for (const seg of [
+            [-1.35, -0.7],
+            [-0.25, 0.2],
+          ]) {
+            ringGfx.beginPath();
+            ringGfx.arc(x, y, radius, seg[0], seg[1], false);
+            ringGfx.strokePath();
+          }
+          return;
+        }
         const start = -Math.PI / 2;
         const end = start + Math.PI * 2 * progress;
         ringGfx.lineStyle(10, ringStyle.hex, 0.95);
@@ -375,22 +400,64 @@ export class ResultScene extends Phaser.Scene {
     const topY = cardY - 94;
 
     // Header + Decoder Hero Sprite pod
+    const heroX = x - width / 2 + 16;
+    const heroBaseY = topY + 6;
     const hero = this.add
-      .sprite(x - width / 2 + 16, topY + 6, TEX.hero, 0)
+      .sprite(heroX, heroBaseY, TEX.hero, 0)
       .setScale(1.25)
       .setDepth(DEPTH.overlay + 2);
-    hero.play(complete ? 'player-idle' : 'player-hurt');
+
     if (complete) {
+      hero.play('player-idle');
+      const doVictoryHop = (): void => {
+        if (!this.scene.isActive() || !hero.scene) return;
+        hero.play('player-jump', true);
+        const hopBurst = this.add.particles(heroX, heroBaseY + 10, TEX.particle, {
+          speed: { min: 28, max: 72 },
+          angle: { min: 210, max: 330 },
+          lifespan: 360,
+          scale: { start: 0.7, end: 0 },
+          alpha: { start: 0.85, end: 0 },
+          tint: [0xffd166, 0x7ef2d0],
+          emitting: false,
+        });
+        hopBurst.setDepth(DEPTH.overlay + 3).explode(6);
+        this.time.delayedCall(450, () => {
+          if (hopBurst.scene) hopBurst.destroy();
+        });
+
+        this.tweens.add({
+          targets: hero,
+          y: heroBaseY - 11,
+          scaleX: 1.18,
+          scaleY: 1.34,
+          duration: 240,
+          yoyo: true,
+          ease: 'Sine.easeOut',
+          onComplete: () => {
+            if (!hero.scene) return;
+            hero.setScale(1.25).play('player-idle', true);
+          },
+        });
+      };
+      this.time.delayedCall(420, doVictoryHop);
+      this.time.addEvent({ delay: 1650, loop: true, callback: doVictoryHop });
+    } else {
+      hero.play('player-hurt');
+      hero
+        .setY(heroBaseY + 5)
+        .setAngle(-10)
+        .setTint(0x94a3b8)
+        .setAlpha(0.76);
       this.tweens.add({
         targets: hero,
-        y: topY + 2,
-        duration: 700,
+        y: heroBaseY + 8,
+        alpha: 0.46,
+        duration: 1300,
         yoyo: true,
         repeat: -1,
         ease: 'Sine.easeInOut',
       });
-    } else {
-      hero.setTint(0xfca5a5).setAlpha(0.75);
     }
 
     this.add
