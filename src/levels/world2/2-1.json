@@ -92,9 +92,9 @@
       "y": 8
     },
     {
-      "type": "enemy.drone",
+      "type": "enemy.bomber",
       "x": 57,
-      "y": 9,
+      "y": 6.5,
       "range": 3
     },
     {

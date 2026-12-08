@@ -82,6 +82,12 @@
       "y": 15
     },
     {
+      "type": "enemy.bomber",
+      "x": 42,
+      "y": 10,
+      "range": 3
+    },
+    {
       "type": "object.checkpoint",
       "x": 53,
       "y": 15

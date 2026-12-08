@@ -103,10 +103,6 @@ export class HudScene extends Phaser.Scene {
       bus.on('toast', ({ text }) => this.showToast(text)),
     );
 
-    if (level?.hint) {
-      this.time.delayedCall(400, () => this.showToast(level.hint ?? ''));
-    }
-
     if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
       this.touch = new TouchControls(this);
     }
@@ -144,6 +140,10 @@ export class HudScene extends Phaser.Scene {
 
   private showToast(text: string): void {
     this.tweens.killTweensOf(this.toast);
+    if (!text) {
+      this.toast.setText('').setAlpha(0);
+      return;
+    }
     this.toast.setText(text).setAlpha(0);
 
     this.tweens.add({

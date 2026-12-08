@@ -625,6 +625,47 @@ def gen_boss_defeat() -> list[float]:
     return normalize(apply_fade(out, 0.003, 0.10), 0.86)
 
 
+def gen_bomb_drop() -> list[float]:
+    dur = 0.18
+    n = int(dur * SAMPLE_RATE)
+    out = [0.0] * n
+    phase = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        f = 540.0 * math.exp(-t * 6.0) + 180.0
+        phase += 2.0 * math.pi * f / SAMPLE_RATE
+        env = math.sin(min(1.0, t / 0.004) * math.pi * 0.5) * math.exp(-t * 14.0)
+        out[i] = (0.78 * math.sin(phase) + 0.22 * math.sin(2.0 * phase)) * env
+    out = lowpass_one_pole(out, 3200.0)
+    out = add_simple_reverb_mono(out, wet=0.18, decay=0.32)
+    return normalize(apply_fade(out, 0.002, 0.03), 0.65)
+
+
+def gen_bomb_explode() -> list[float]:
+    dur = 0.28
+    n = int(dur * SAMPLE_RATE)
+    out = [0.0] * n
+    phase = 0.0
+    rng = 314159
+    lp = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        f = 165.0 * math.exp(-t * 15.0) + 46.0
+        phase += 2.0 * math.pi * f / SAMPLE_RATE
+        rng = (1103515245 * rng + 12345) & 0x7FFFFFFF
+        noise = (rng / 0x7FFFFFFF) * 2.0 - 1.0
+        cutoff = 450.0 + 1800.0 * math.exp(-t * 10.0)
+        rc = 1.0 / (2.0 * math.pi * cutoff)
+        alpha = (1.0 / SAMPLE_RATE) / (rc + (1.0 / SAMPLE_RATE))
+        lp += alpha * (noise - lp)
+        thump = math.sin(phase) * math.exp(-t * 13.0)
+        crackle = lp * math.exp(-t * 16.0) * 0.65
+        out[i] = soft_clip(thump + crackle, 1.35)
+    out = lowpass_one_pole(out, 2600.0)
+    out = add_simple_reverb_mono(out, wet=0.22, decay=0.38)
+    return normalize(apply_fade(out, 0.002, 0.04), 0.78)
+
+
 # ----------------------------------------------------------------------- MUSIC
 
 
@@ -992,6 +1033,8 @@ def main() -> None:
         "telegraph.wav": gen_telegraph(),
         "boss-hit.wav": gen_boss_hit(),
         "boss-defeat.wav": gen_boss_defeat(),
+        "bomb-drop.wav": gen_bomb_drop(),
+        "bomb-explode.wav": gen_bomb_explode(),
     }
 
     for name, samples in sfx_specs.items():

@@ -25,6 +25,8 @@ export const AUDIO = {
   telegraph: 'telegraph',
   bossHit: 'boss-hit',
   bossDefeat: 'boss-defeat',
+  bombDrop: 'bomb-drop',
+  bombExplode: 'bomb-explode',
   musicMenu: 'music-menu',
   musicMeadow: 'music-meadow',
   musicDusk: 'music-dusk',
@@ -54,6 +56,8 @@ const SFX_FILES: Array<[key: string, path: string]> = [
   [AUDIO.telegraph, 'audio/telegraph.wav'],
   [AUDIO.bossHit, 'audio/boss-hit.wav'],
   [AUDIO.bossDefeat, 'audio/boss-defeat.wav'],
+  [AUDIO.bombDrop, 'audio/bomb-drop.wav'],
+  [AUDIO.bombExplode, 'audio/bomb-explode.wav'],
 ];
 
 const MUSIC_FILES: Array<[key: string, path: string]> = [
@@ -217,6 +221,14 @@ class AudioController {
 
   playBossDefeat(scene: Phaser.Scene): void {
     this.playSfx(scene, AUDIO.bossDefeat, { volume: 0.9 });
+  }
+
+  playBombDrop(scene: Phaser.Scene): void {
+    this.playSfx(scene, AUDIO.bombDrop, { volume: 0.52, detune: jitter(45) });
+  }
+
+  playBombExplode(scene: Phaser.Scene): void {
+    this.playSfx(scene, AUDIO.bombExplode, { volume: 0.62, detune: jitter(50) });
   }
 
   playLand(scene: Phaser.Scene, impactSpeed: number): void {

@@ -5,6 +5,7 @@ import { DataShard } from '@/entities/DataShard';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { BomberDrone } from '@/entities/enemies/BomberDrone';
 import { ChargerBeetle } from '@/entities/enemies/ChargerBeetle';
 import { CoreGuardian } from '@/entities/enemies/CoreGuardian';
 import { HoverDrone } from '@/entities/enemies/HoverDrone';
@@ -56,6 +57,14 @@ registerEntity('enemy.drone', (scene, spec) => {
   return new HoverDrone(scene, spec.x, spec.y, {
     range: typeof spec.range === 'number' ? spec.range : undefined,
     speed: typeof spec.speed === 'number' ? spec.speed : undefined,
+  });
+});
+
+registerEntity('enemy.bomber', (scene, spec) => {
+  return new BomberDrone(scene, spec.x, spec.y, {
+    range: typeof spec.range === 'number' ? spec.range : undefined,
+    speed: typeof spec.speed === 'number' ? spec.speed : undefined,
+    cooldownMs: typeof spec.cooldownMs === 'number' ? spec.cooldownMs : undefined,
   });
 });
 

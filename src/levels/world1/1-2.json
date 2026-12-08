@@ -232,6 +232,12 @@
       "y": 14
     },
     {
+      "type": "enemy.bomber",
+      "x": 57,
+      "y": 8.5,
+      "range": 2.5
+    },
+    {
       "type": "platform.moving",
       "x": 23,
       "y": 13,

@@ -19,6 +19,8 @@ export const TEX = {
   hero: 'hero',
   walker: 'walker',
   drone: 'drone',
+  bomber: 'bomber',
+  bomb: 'bomb',
   charger: 'charger',
   guardian: 'guardian',
   npc: 'npc',
@@ -392,6 +394,59 @@ function drawDrone(ctx: Ctx): void {
   frame(32, 10, 0.85);
 }
 
+function drawBomber(ctx: Ctx): void {
+  // two 32×32 frames: crimson-gold bomber drone with plasma bay
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, rotorW: number, coreR: number) => {
+    // gold rotor
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(ox + 15, 2, 2, 4);
+    rounded(ctx, ox + 16 - rotorW / 2, 1, rotorW, 3, 1.5);
+    ctx.fill();
+
+    // armored crimson-gold hull
+    ctx.fillStyle = '#541b31';
+    rounded(ctx, ox + 4, 7, 24, 15, 7);
+    ctx.fill();
+    ctx.fillStyle = '#b9314f';
+    rounded(ctx, ox + 6, 8, 20, 7, 4);
+    ctx.fill();
+
+    // amber optic band
+    ctx.fillStyle = '#140812';
+    rounded(ctx, ox + 8, 12, 16, 6, 3);
+    ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    circle(ctx, ox + 13, 15, 2.1);
+    ctx.fill();
+    circle(ctx, ox + 19, 15, 1.5);
+    ctx.fill();
+
+    // bottom bomb bay glow
+    ctx.fillStyle = '#ff8a5b';
+    circle(ctx, ox + 16, 25, coreR);
+    ctx.fill();
+    ctx.fillStyle = '#fff3c4';
+    circle(ctx, ox + 16, 25, coreR * 0.45);
+    ctx.fill();
+  };
+  frame(0, 24, 3.6);
+  frame(32, 12, 4.6);
+}
+
+function drawBomb(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 20, 20);
+  circle(ctx, 10, 10, 8);
+  ctx.fillStyle = '#b9314f';
+  ctx.fill();
+  circle(ctx, 10, 10, 6);
+  ctx.fillStyle = '#ff8a5b';
+  ctx.fill();
+  circle(ctx, 10, 10, 3.2);
+  ctx.fillStyle = '#fff3c4';
+  ctx.fill();
+}
+
 function drawCharger(ctx: Ctx): void {
   // two 32×32 frames facing left by default (matches Walker convention)
   ctx.clearRect(0, 0, 64, 32);
@@ -696,6 +751,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
   makeCanvas(scene, TEX.drone, 64, 32, drawDrone);
+  makeCanvas(scene, TEX.bomber, 64, 32, drawBomber);
+  makeCanvas(scene, TEX.bomb, 20, 20, drawBomb);
   makeCanvas(scene, TEX.charger, 64, 32, drawCharger);
   makeCanvas(scene, TEX.guardian, 96, 48, drawGuardian);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
@@ -712,6 +769,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
 
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.drone, 2, 32);
+  addStripFrames(scene, TEX.bomber, 2, 32);
   addStripFrames(scene, TEX.charger, 2, 32);
   addStripFrames(scene, TEX.guardian, 2, 48, 48);
   addStripFrames(scene, TEX.checkpoint, 2, 32, 48);

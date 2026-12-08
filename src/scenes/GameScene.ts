@@ -12,6 +12,7 @@ import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
+import { PlasmaBomb } from '@/entities/PlasmaBomb';
 import type { Player } from '@/entities/Player';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
@@ -30,6 +31,7 @@ export interface WorldGroups {
   hazards: Phaser.Physics.Arcade.StaticGroup;
   checkpoints: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
+  projectiles: Phaser.Physics.Arcade.Group;
 }
 
 interface GameSceneData {
@@ -102,6 +104,7 @@ export class GameScene extends Phaser.Scene {
       hazards: this.physics.add.staticGroup(),
       checkpoints: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
+      projectiles: this.physics.add.group(),
     };
 
     this.level = new LevelManager(this, def);
@@ -176,6 +179,19 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
     this.physics.add.collider(this.groups.enemies, this.groups.enemies);
+
+    const detonateBomb = (a: unknown, b: unknown): void => {
+      if (a instanceof PlasmaBomb) a.detonate();
+      else if (b instanceof PlasmaBomb) b.detonate();
+    };
+
+    this.physics.add.collider(this.groups.projectiles, this.level.solids, detonateBomb);
+    this.physics.add.collider(this.groups.projectiles, this.level.oneways, detonateBomb);
+    this.physics.add.collider(this.groups.projectiles, this.groups.platforms, detonateBomb);
+    this.physics.add.overlap(this.player, this.groups.projectiles, (a, b) => {
+      const bomb = a instanceof PlasmaBomb ? a : b instanceof PlasmaBomb ? b : null;
+      if (bomb) this.handleProjectile(bomb);
+    });
 
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
@@ -252,8 +268,18 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    if (!player.hurt(enemy.x, this.time.now)) return;
-    this.burst(player.x, player.y, 0xff6b6b, 5);
+    this.damagePlayer(enemy.x);
+  }
+
+  private handleProjectile(bomb: PlasmaBomb): void {
+    if (bomb.isDetonated || this.player.dead) return;
+    bomb.detonate();
+    this.damagePlayer(bomb.x);
+  }
+
+  private damagePlayer(fromX: number): void {
+    if (!this.player.hurt(fromX, this.time.now)) return;
+    this.burst(this.player.x, this.player.y, 0xff6b6b, 5);
     if (!gameState.loseLife()) this.gameOver();
   }
 

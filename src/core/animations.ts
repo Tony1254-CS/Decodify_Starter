@@ -39,6 +39,17 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
 
   create(
     scene,
+    'bomber-hover',
+    [
+      { key: TEX.bomber, frame: 0 },
+      { key: TEX.bomber, frame: 1 },
+    ],
+    12,
+    -1,
+  );
+
+  create(
+    scene,
     'charger-walk',
     [
       { key: TEX.charger, frame: 0 },
