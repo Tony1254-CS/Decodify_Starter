@@ -3,10 +3,12 @@ import { GAME, SCENES } from '@/config/game';
 import { loadTuningOverrides } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
+import { AUDIO, audio } from '@/core/audio';
 import { createBackground } from '@/core/background';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
+import { createAudioPill } from '@/ui/AudioToggle';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -39,6 +41,8 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
+    audio.preload(this);
+
     // Ready-made examples live in public/assets/demo-*.png. Uncomment to try
     // them before drawing your own (see docs/CHARACTERS.md).
     // this.load.spritesheet('demo-hero', 'assets/demo-hero.png', {
@@ -81,8 +85,12 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    audio.bindScene(this);
+    audio.playMusic(this, AUDIO.musicMenu);
+
     const theme = resolveTheme('meadow');
     createBackground(this, theme, GAME.WIDTH);
+    createAudioPill(this, GAME.WIDTH - 72, 26);
 
     const centerX = GAME.WIDTH / 2;
 
@@ -130,7 +138,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         444,
-        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning',
+        'A / D or ← →   move      SPACE   jump      ESC   pause      M   mute      ~   tuning',
         {
           fontFamily: GAME.MONO,
           fontSize: '13px',
@@ -149,11 +157,17 @@ export class TitleScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
     this.input.keyboard?.on('keydown-SPACE', () => this.play());
-    this.input.once('pointerdown', () => this.play());
+    this.input.on(
+      'pointerdown',
+      (_pointer: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
+        if (currentlyOver.length === 0) this.play();
+      },
+    );
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
   }
 
   private play(): void {
+    audio.playUiConfirm(this);
     this.scene.start(SCENES.LEVEL_SELECT);
   }
 

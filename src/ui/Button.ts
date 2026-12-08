@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import { GAME } from '@/config/game';
+import { audio } from '@/core/audio';
 
 export interface ButtonOptions {
   width?: number;
   height?: number;
   primary?: boolean;
+  silent?: boolean;
   onClick: () => void;
 }
 
@@ -41,10 +43,14 @@ export class Button extends Phaser.GameObjects.Container {
     this.setSize(width, height);
     this.setInteractive({ useHandCursor: true });
 
-    this.on('pointerover', () => this.bg.setFillStyle(this.hover));
+    this.on('pointerover', () => {
+      this.bg.setFillStyle(this.hover);
+      if (!options.silent) audio.playUiMove(scene);
+    });
     this.on('pointerout', () => this.bg.setFillStyle(this.normal));
     this.on('pointerdown', () => {
       this.bg.setFillStyle(this.normal);
+      if (!options.silent) audio.playUiConfirm(scene);
       options.onClick();
     });
 

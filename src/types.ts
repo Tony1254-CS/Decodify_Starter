@@ -77,6 +77,7 @@ export interface GameEvents {
   'game:over': { levelId: string; coins: number; score: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
+  'audio:changed': { muted: boolean; musicVolume: number; sfxVolume: number };
 }
 
 /** Result handed to the ResultScene. */

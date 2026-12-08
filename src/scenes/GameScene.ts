@@ -3,6 +3,7 @@ import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
+import { audio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
@@ -48,6 +49,7 @@ export class GameScene extends Phaser.Scene {
 
   private finished = false;
   private dying = false;
+  private stompCombo = 0;
   private tuning?: TuningPanel;
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
@@ -67,9 +69,13 @@ export class GameScene extends Phaser.Scene {
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.stompCombo = 0;
     this.platformPrev.clear();
     gameState.startLevel(def.id);
     input.clearTransient();
+
+    audio.bindScene(this);
+    audio.playMusic(this, audio.musicKeyForTheme(def.theme));
 
     this.physics.world.gravity.y = TUNING.gravity;
 
@@ -125,6 +131,7 @@ export class GameScene extends Phaser.Scene {
     if (this.finished || this.dying) return;
 
     this.player.update(time, delta);
+    if (this.player.body.blocked.down) this.stompCombo = 0;
     this.carryRiders();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
@@ -194,6 +201,7 @@ export class GameScene extends Phaser.Scene {
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
+    audio.playCoin(this, this.time.now);
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
@@ -207,6 +215,8 @@ export class GameScene extends Phaser.Scene {
       enemy.kill();
       player.bounce();
       gameState.addScore(enemy.points);
+      audio.playStomp(this, this.stompCombo);
+      this.stompCombo += 1;
       this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
       this.cameras.main.shake(70, 0.0035);
       return;
@@ -223,6 +233,7 @@ export class GameScene extends Phaser.Scene {
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
     player.springBounce();
+    audio.playSpring(this);
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
@@ -269,6 +280,7 @@ export class GameScene extends Phaser.Scene {
       lives: gameState.lives,
     });
 
+    audio.playWin(this);
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);
 
@@ -293,6 +305,7 @@ export class GameScene extends Phaser.Scene {
 
   private pauseGame(): void {
     if (this.finished || this.dying) return;
+    audio.playPause(this);
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }

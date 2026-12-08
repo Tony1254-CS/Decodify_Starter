@@ -1,9 +1,11 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { audio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
+import { createAudioPill } from '@/ui/AudioToggle';
 import { TouchControls } from '@/ui/TouchControls';
 
 /**
@@ -58,12 +60,14 @@ export class HudScene extends Phaser.Scene {
       .setShadow(0, 2, '#00000088', 3);
 
     this.livesText = this.add
-      .text(GAME.WIDTH - 62, 27, '', { fontFamily: GAME.FONT, fontSize: '20px', color: '#ff8ba5' })
+      .text(GAME.WIDTH - 104, 27, '', { fontFamily: GAME.FONT, fontSize: '20px', color: '#ff8ba5' })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
 
+    createAudioPill(this, GAME.WIDTH - 64, 27, { compact: true });
+
     this.add
-      .text(GAME.WIDTH - 24, 27, '❚❚', {
+      .text(GAME.WIDTH - 22, 27, '❚❚', {
         fontFamily: GAME.MONO,
         fontSize: '16px',
         color: '#ffffff',
@@ -138,6 +142,7 @@ export class HudScene extends Phaser.Scene {
 
   private pauseGame(): void {
     if (this.scene.isPaused(SCENES.GAME)) return;
+    audio.playPause(this);
     this.scene.pause(SCENES.GAME);
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelId });
   }

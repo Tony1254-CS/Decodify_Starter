@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import { GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
+import { AUDIO, audio } from '@/core/audio';
 import { createBackground } from '@/core/background';
 import { WORLDS, type World } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
+import { createAudioPill } from '@/ui/AudioToggle';
 import type { LevelDef } from '@/types';
 
 interface Card {
@@ -27,8 +29,13 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.cards = [];
+    audio.bindScene(this);
+    audio.playMusic(this, AUDIO.musicMenu);
+
     const theme = resolveTheme('meadow');
     createBackground(this, theme, GAME.WIDTH);
+    createAudioPill(this, GAME.WIDTH - 72, 26);
 
     this.add
       .text(GAME.WIDTH / 2, 64, 'Choose a Level', {
@@ -69,22 +76,26 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 34,
-        '← →  select        ENTER  play        1-9  quick play        U  unlock all        ESC  back',
+        '← →  select      ENTER  play      1-9  quick play      U  unlock all      M  mute      ESC  back',
         { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' },
       )
       .setOrigin(0.5);
 
-    this.select(0);
+    this.select(0, false);
 
     this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
     this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
     this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
     this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
     this.input.keyboard?.on('keydown-U', () => {
+      audio.playUiConfirm(this);
       save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
       this.scene.restart();
     });
-    this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENES.TITLE));
+    this.input.keyboard?.on('keydown-ESC', () => {
+      audio.playUiMove(this);
+      this.scene.start(SCENES.TITLE);
+    });
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;
@@ -158,9 +169,13 @@ export class LevelSelectScene extends Phaser.Scene {
     this.cards.push({ level, container, frame, locked: !unlocked });
   }
 
-  private select(index: number): void {
+  private select(index: number, playSound = true): void {
     if (this.cards.length === 0) return;
-    this.selected = (index + this.cards.length) % this.cards.length;
+    const next = (index + this.cards.length) % this.cards.length;
+    if (playSound && next !== this.selected) {
+      audio.playUiMove(this);
+    }
+    this.selected = next;
     this.cards.forEach((card, i) => {
       const active = i === this.selected;
       card.frame.setStrokeStyle(active ? 3 : 2, active ? 0xffd166 : 0xffffff, active ? 0.95 : 0.2);
@@ -177,10 +192,12 @@ export class LevelSelectScene extends Phaser.Scene {
     if (!card) return;
 
     if (card.locked) {
+      audio.playUiLocked(this);
       this.cameras.main.shake(120, 0.004);
       return;
     }
 
+    audio.playUiConfirm(this);
     gameState.startRun(card.level.id);
     this.scene.start(SCENES.GAME, { levelId: card.level.id });
   }

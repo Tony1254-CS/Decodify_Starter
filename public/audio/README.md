@@ -28,3 +28,10 @@ if (scene.sound.get(key)) scene.sound.play(key, { volume: 0.6 });
 
 Only use audio you can license. Record the source and license in
 `docs/ASSETS.md` or a `CREDITS.md`.
+
+## Included audio (100% original procedural synthesis)
+
+All `.wav` sound effects and `.ogg` music loops in this folder are 100% original
+procedural audio generated offline by `scripts/generate-audio.py` (no external
+samples or third-party licenses required). Deleting them still leaves the game
+fully playable silently.

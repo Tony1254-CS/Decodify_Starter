@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { audio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
@@ -18,6 +19,8 @@ export class ResultScene extends Phaser.Scene {
   create(data: RunResult): void {
     this.result = data;
     const complete = data.outcome === 'complete';
+    audio.bindScene(this);
+    if (!complete) audio.playGameOver(this);
     const level = getLevel(data.levelId);
     const next = nextLevel(data.levelId);
     const best = save.bestFor(data.levelId);
@@ -110,11 +113,18 @@ export class ResultScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     this.input.keyboard?.on('keydown-ENTER', () => {
+      audio.playUiConfirm(this);
       if (complete && next) this.startNext(next.id);
       else this.toSelect();
     });
-    this.input.keyboard?.on('keydown-ESC', () => this.toSelect());
-    this.input.keyboard?.on('keydown-R', () => this.retry());
+    this.input.keyboard?.on('keydown-ESC', () => {
+      audio.playUiMove(this);
+      this.toSelect();
+    });
+    this.input.keyboard?.on('keydown-R', () => {
+      audio.playUiConfirm(this);
+      this.retry();
+    });
   }
 
   private startNext(levelId: string): void {
