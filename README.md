@@ -24,7 +24,8 @@ The game must remain named **Decodify** across the title screen, browser tab (`i
 | Action                           | Keys                          |
 | :------------------------------- | :---------------------------- |
 | Move                             | `A` / `D` or Left / Right     |
-| Jump                             | `Space`, `W`, `Z`, or Up      |
+| Jump / Double Jump / Wall Jump   | `Space`, `W`, `Z`, or Up      |
+| Phase Dash                       | `Shift`, `X`, or `E`          |
 | Pause                            | `Esc` or `P`                  |
 | Mute / Unmute audio              | `M`                           |
 | Restart level                    | `R`                           |

@@ -1,8 +1,12 @@
 import { registerEntity } from '@/core/Registry';
+import { Checkpoint } from '@/entities/Checkpoint';
 import { Coin } from '@/entities/Coin';
+import { DataShard } from '@/entities/DataShard';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { ChargerBeetle } from '@/entities/enemies/ChargerBeetle';
+import { HoverDrone } from '@/entities/enemies/HoverDrone';
 import { Walker } from '@/entities/enemies/Walker';
 
 /**
@@ -47,39 +51,34 @@ registerEntity('npc.keeper', (scene, spec) => {
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
 
-// TODO(workshop): register your NPC here (challenge 1).
-// TODO(workshop): register your enemy here (challenge 2).
-// TODO(workshop): register your collectible here (challenge 6).
-//
-// One line each. The walkthroughs are in docs/CHALLENGES.md.
-//
-// Pattern:
-//   import { MyThing } from '@/entities/MyThing';
-//   registerEntity('my.thing', (scene, spec) => new MyThing(scene, spec.x, spec.y));
+registerEntity('enemy.drone', (scene, spec) => {
+  return new HoverDrone(scene, spec.x, spec.y, {
+    range: typeof spec.range === 'number' ? spec.range : undefined,
+    speed: typeof spec.speed === 'number' ? spec.speed : undefined,
+  });
+});
 
-/**
- * A second NPC type. Copy this pattern for your own characters.
- *
- *   import { Npc } from '@/entities/Npc';
- *
- *   registerEntity('npc.smith', (scene, spec) =>
- *     new Npc(scene, spec.x, spec.y, {
- *       name: 'Smith',
- *       lines: ['I fix things.', 'Mostly things I broke.'],
- *     }),
- *   );
- *
- * Then in any level JSON:
- *
- *   { "type": "npc.smith", "x": 12, "y": 13 }
- */
+registerEntity('enemy.charger', (scene, spec) => new ChargerBeetle(scene, spec.x, spec.y));
 
-/**
- * Your first enemy. Copy `Walker` (src/entities/enemies/Walker.ts) to a new
- * file, change how it moves, then register it here.
- *
- *   import { MySlime } from '@/entities/enemies/MySlime';
- *   registerEntity('enemy.slime', (scene, spec) => new MySlime(scene, spec.x, spec.y));
- */
+registerEntity('collectible.shard', (scene, spec) => {
+  const bonus = typeof spec.points === 'number' ? spec.points : 50;
+  return new DataShard(scene, spec.x, spec.y, bonus);
+});
+
+registerEntity('object.checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
+
+registerEntity('npc.mentor', (scene, spec) => {
+  return new Npc(scene, spec.x, spec.y, {
+    name: String(spec.name ?? 'Byte'),
+    lines: Array.isArray(spec.lines)
+      ? spec.lines.map(String)
+      : [
+          'Double-tap Space in mid-air for a Double Jump!',
+          'Press Shift or X to Phase Dash across wide gaps.',
+          'Grab cyan Data Shards to refill your dash mid-air!',
+        ],
+    texture: typeof spec.texture === 'string' ? spec.texture : undefined,
+  });
+});
 
 // Nothing else needed: importing this file runs the registrations.

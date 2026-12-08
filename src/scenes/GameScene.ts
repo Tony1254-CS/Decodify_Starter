@@ -7,6 +7,7 @@ import { audio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
+import type { Checkpoint } from '@/entities/Checkpoint';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
@@ -27,6 +28,7 @@ export interface WorldGroups {
   npcs: Phaser.Physics.Arcade.StaticGroup;
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
+  checkpoints: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
 }
 
@@ -88,13 +90,18 @@ export class GameScene extends Phaser.Scene {
       npcs: this.physics.add.staticGroup(),
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
+      checkpoints: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
     };
 
     this.level = new LevelManager(this, def);
     this.level.build();
 
-    const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    const savedCp = gameState.checkpoint;
+    const spawn =
+      savedCp && savedCp.levelId === def.id
+        ? { x: savedCp.x, y: savedCp.y }
+        : this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
 
     this.setupCamera();
@@ -177,6 +184,10 @@ export class GameScene extends Phaser.Scene {
       (object as Npc).talk(this.time.now);
     });
 
+    this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, object) => {
+      (object as Checkpoint).activate(this, this.levelDef.id);
+    });
+
     if (this.level.goal) {
       this.physics.add.overlap(this.player, this.level.goal, () => {
         this.completeLevel();
@@ -188,7 +199,10 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      if (!this.finished) {
+        gameState.clearCheckpoint();
+        this.scene.restart({ levelId: this.levelDef.id });
+      }
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -200,9 +214,7 @@ export class GameScene extends Phaser.Scene {
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
-    gameState.addCoin();
-    audio.playCoin(this, this.time.now);
-    this.burst(coin.x, coin.y, 0xffd166, 6);
+    coin.grantReward(this);
   }
 
   private handleEnemy(enemy: Enemy): void {
@@ -351,7 +363,7 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ effects */
 
-  private burst(x: number, y: number, tint: number, quantity: number): void {
+  burst(x: number, y: number, tint: number, quantity: number): void {
     const emitter = this.add.particles(x, y, TEX.particle, {
       speed: { min: 60, max: 190 },
       angle: { min: 200, max: 340 },

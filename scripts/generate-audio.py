@@ -508,6 +508,81 @@ def gen_pause(up: bool) -> list[float]:
     return normalize(apply_fade(out, 0.002, 0.03), 0.58)
 
 
+def gen_dash() -> list[float]:
+    dur = 0.19
+    n = int(dur * SAMPLE_RATE)
+    out = [0.0] * n
+    phase = 0.0
+    rng = 771133
+    lp = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        prog = t / dur
+        # Snappy downward + airy noise sweep
+        f = 460.0 * math.exp(-t * 16.0) + 120.0
+        phase += 2.0 * math.pi * f / SAMPLE_RATE
+        rng = (1103515245 * rng + 12345) & 0x7FFFFFFF
+        noise = (rng / 0x7FFFFFFF) * 2.0 - 1.0
+        cutoff = 900.0 + 3400.0 * (1.0 - prog)
+        rc = 1.0 / (2.0 * math.pi * cutoff)
+        alpha = (1.0 / SAMPLE_RATE) / (rc + (1.0 / SAMPLE_RATE))
+        lp += alpha * (noise - lp)
+        env = math.sin(min(1.0, t / 0.005) * math.pi * 0.5) * math.exp(-t * 14.5)
+        out[i] = (0.45 * math.sin(phase) + 0.75 * lp) * env
+    out = add_simple_reverb_mono(out, wet=0.16, decay=0.32)
+    return normalize(apply_fade(out, 0.002, 0.03), 0.78)
+
+
+def gen_shard() -> list[float]:
+    dur = 0.44
+    n = int(dur * SAMPLE_RATE)
+    out = [0.0] * n
+    for start_t, midi in [(0.0, 79), (0.045, 84), (0.09, 88), (0.14, 91)]:
+        f = midi_to_hz(midi)
+        s_idx = int(start_t * SAMPLE_RATE)
+        for i in range(s_idx, n):
+            t = (i - s_idx) / SAMPLE_RATE
+            env = math.sin(min(1.0, t / 0.004) * math.pi * 0.5) * math.exp(-t * 8.5)
+            tone = 0.72 * math.sin(2.0 * math.pi * f * t) + 0.22 * math.sin(4.0 * math.pi * f * t)
+            out[i] += tone * env * 0.48
+    out = lowpass_one_pole(out, 6800.0)
+    out = add_simple_reverb_mono(out, wet=0.30, decay=0.52)
+    return normalize(apply_fade(out, 0.002, 0.05), 0.80)
+
+
+def gen_checkpoint() -> list[float]:
+    dur = 0.54
+    n = int(dur * SAMPLE_RATE)
+    out = [0.0] * n
+    for start_t, midi in [(0.0, 72), (0.08, 79), (0.16, 84)]:
+        f = midi_to_hz(midi)
+        s_idx = int(start_t * SAMPLE_RATE)
+        for i in range(s_idx, n):
+            t = (i - s_idx) / SAMPLE_RATE
+            env = math.sin(min(1.0, t / 0.005) * math.pi * 0.5) * math.exp(-t * 6.5)
+            tone = 0.75 * math.sin(2.0 * math.pi * f * t) + 0.20 * math.sin(4.0 * math.pi * f * t)
+            out[i] += tone * env * 0.55
+    out = lowpass_one_pole(out, 5500.0)
+    out = add_simple_reverb_mono(out, wet=0.28, decay=0.48)
+    return normalize(apply_fade(out, 0.003, 0.06), 0.78)
+
+
+def gen_telegraph() -> list[float]:
+    dur = 0.16
+    n = int(dur * SAMPLE_RATE)
+    out = [0.0] * n
+    phase = 0.0
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        f = 340.0 + 380.0 * (t / dur)
+        phase += 2.0 * math.pi * f / SAMPLE_RATE
+        tone = 0.7 * math.sin(phase) + 0.28 * math.sin(2.0 * phase)
+        env = math.sin(min(1.0, t / 0.005) * math.pi * 0.5) * math.exp(-t * 16.0)
+        out[i] = soft_clip(tone * env, 1.25)
+    out = lowpass_one_pole(out, 2800.0)
+    return normalize(apply_fade(out, 0.002, 0.025), 0.65)
+
+
 # ----------------------------------------------------------------------- MUSIC
 
 
@@ -776,6 +851,10 @@ def main() -> None:
         "ui-locked.wav": gen_ui_locked(),
         "pause.wav": gen_pause(up=False),
         "resume.wav": gen_pause(up=True),
+        "dash.wav": gen_dash(),
+        "shard.wav": gen_shard(),
+        "checkpoint.wav": gen_checkpoint(),
+        "telegraph.wav": gen_telegraph(),
     }
 
     for name, samples in sfx_specs.items():

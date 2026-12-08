@@ -119,7 +119,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       } else if (this.tryAirJump()) {
         this.buffer = 0;
         this.jumpCutDone = false;
-        audio.playJump(this.scene);
+        audio.playJump(this.scene, true);
         this.squash(0.86, 1.15, 115);
       }
     }
@@ -176,6 +176,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   bounce(strength = TUNING.stompBounce): void {
     this.body.setVelocityY(-strength);
     this.jumpCutDone = true;
+    this.refillAirAbilities();
+  }
+
+  /** Extension hook for subclasses to restore air jumps / dashes (e.g. DataShard, stomp). */
+  refillAirAbilities(): void {
+    // Base Player has no extra air charges.
   }
 
   /**
@@ -192,6 +198,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   springBounce(): void {
     this.body.setVelocityY(-TUNING.springVelocity);
     this.jumpCutDone = false;
+    this.refillAirAbilities();
   }
 
   /**

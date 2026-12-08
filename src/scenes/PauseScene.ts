@@ -4,6 +4,7 @@ import { audio } from '@/core/audio';
 import { bus } from '@/core/EventBus';
 import { audioSettings } from '@/systems/AudioSettings';
 import { Button } from '@/ui/Button';
+import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 
 /** Pause overlay. Runs above the frozen game scene. */
@@ -199,6 +200,7 @@ export class PauseScene extends Phaser.Scene {
 
   private restart(): void {
     audio.unduckMusic(200);
+    gameState.clearCheckpoint();
     const manager = this.scene.manager;
     manager.stop(SCENES.PAUSE);
     manager.stop(SCENES.HUD);

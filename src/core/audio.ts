@@ -19,6 +19,10 @@ export const AUDIO = {
   uiLocked: 'ui-locked',
   pause: 'pause',
   resume: 'resume',
+  dash: 'dash',
+  shard: 'shard',
+  checkpoint: 'checkpoint',
+  telegraph: 'telegraph',
   musicMenu: 'music-menu',
   musicMeadow: 'music-meadow',
   musicDusk: 'music-dusk',
@@ -40,6 +44,10 @@ const SFX_FILES: Array<[key: string, path: string]> = [
   [AUDIO.uiLocked, 'audio/ui-locked.wav'],
   [AUDIO.pause, 'audio/pause.wav'],
   [AUDIO.resume, 'audio/resume.wav'],
+  [AUDIO.dash, 'audio/dash.wav'],
+  [AUDIO.shard, 'audio/shard.wav'],
+  [AUDIO.checkpoint, 'audio/checkpoint.wav'],
+  [AUDIO.telegraph, 'audio/telegraph.wav'],
 ];
 
 const MUSIC_FILES: Array<[key: string, path: string]> = [
@@ -170,8 +178,27 @@ class AudioController {
 
   /* -------------------------------------------------------- gameplay SFX */
 
-  playJump(scene: Phaser.Scene): void {
-    this.playSfx(scene, AUDIO.jump, { volume: 0.72, detune: jitter(50) });
+  playJump(scene: Phaser.Scene, airJump = false): void {
+    this.playSfx(scene, AUDIO.jump, {
+      volume: airJump ? 0.68 : 0.72,
+      detune: (airJump ? 240 : 0) + jitter(50),
+    });
+  }
+
+  playDash(scene: Phaser.Scene): void {
+    this.playSfx(scene, AUDIO.dash, { volume: 0.74, detune: jitter(45) });
+  }
+
+  playShard(scene: Phaser.Scene): void {
+    this.playSfx(scene, AUDIO.shard, { volume: 0.82 });
+  }
+
+  playCheckpoint(scene: Phaser.Scene): void {
+    this.playSfx(scene, AUDIO.checkpoint, { volume: 0.78 });
+  }
+
+  playTelegraph(scene: Phaser.Scene): void {
+    this.playSfx(scene, AUDIO.telegraph, { volume: 0.56, detune: jitter(40) });
   }
 
   playLand(scene: Phaser.Scene, impactSpeed: number): void {

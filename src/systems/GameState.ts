@@ -14,18 +14,31 @@ class GameState {
   /** Coins collected in the current level (saved as the level best). */
   levelCoins = 0;
   currentLevelId = '';
+  checkpoint: { levelId: string; x: number; y: number } | null = null;
 
   startRun(levelId: string): void {
     this.lives = 3;
     this.coins = 0;
     this.score = 0;
+    this.checkpoint = null;
     this.startLevel(levelId);
   }
 
   /** Entering a new level keeps lives/score, resets per-level counters. */
   startLevel(levelId: string): void {
+    if (this.currentLevelId !== levelId) {
+      this.checkpoint = null;
+    }
     this.currentLevelId = levelId;
     this.levelCoins = 0;
+  }
+
+  setCheckpoint(levelId: string, x: number, y: number): void {
+    this.checkpoint = { levelId, x, y };
+  }
+
+  clearCheckpoint(): void {
+    this.checkpoint = null;
   }
 
   addCoin(): void {
@@ -53,6 +66,7 @@ class GameState {
     this.score = 0;
     this.levelCoins = 0;
     this.currentLevelId = '';
+    this.checkpoint = null;
   }
 }
 

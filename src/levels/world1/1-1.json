@@ -13,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Move with A / D or the arrow keys. Jump with Space. Land on enemies to stomp them.",
+  "hint": "Move with A/D, double-jump with Space, and Phase Dash with Shift or X. Land on enemies to stomp them.",
   "map": [
     "................................................................",
     "................................................................",
@@ -34,6 +34,11 @@
     "####################....################....####################"
   ],
   "objects": [
+    {
+      "type": "npc.mentor",
+      "x": 5,
+      "y": 14
+    },
     {
       "type": "coin",
       "x": 4,
@@ -148,6 +153,27 @@
       "type": "enemy.walker",
       "x": 47,
       "y": 14
+    },
+    {
+      "type": "collectible.shard",
+      "x": 21.5,
+      "y": 11
+    },
+    {
+      "type": "object.checkpoint",
+      "x": 36,
+      "y": 14
+    },
+    {
+      "type": "enemy.drone",
+      "x": 41.5,
+      "y": 11,
+      "range": 2
+    },
+    {
+      "type": "collectible.shard",
+      "x": 55.5,
+      "y": 10
     },
     {
       "type": "goal",

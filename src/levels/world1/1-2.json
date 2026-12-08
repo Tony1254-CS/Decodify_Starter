@@ -206,6 +206,32 @@
       "y": 14
     },
     {
+      "type": "enemy.drone",
+      "x": 24.5,
+      "y": 9.5,
+      "range": 2.5
+    },
+    {
+      "type": "collectible.shard",
+      "x": 25,
+      "y": 8
+    },
+    {
+      "type": "object.checkpoint",
+      "x": 29,
+      "y": 14
+    },
+    {
+      "type": "collectible.shard",
+      "x": 44.5,
+      "y": 11
+    },
+    {
+      "type": "enemy.charger",
+      "x": 62,
+      "y": 14
+    },
+    {
       "type": "platform.moving",
       "x": 23,
       "y": 13,

@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
+import { audio } from '@/core/audio';
 import { TEX } from '@/core/textures';
+import { gameState } from '@/systems/GameState';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
@@ -14,8 +16,8 @@ export class Coin extends Phaser.Physics.Arcade.Image {
 
   collected = false;
 
-  constructor(scene: GameScene, x: number, y: number) {
-    super(scene, x, y, TEX.coin);
+  constructor(scene: GameScene, x: number, y: number, texture: string = TEX.coin) {
+    super(scene, x, y, texture);
     scene.add.existing(this);
     scene.physics.add.existing(this);
 
@@ -53,5 +55,12 @@ export class Coin extends Phaser.Physics.Arcade.Image {
       onComplete: () => this.destroy(),
     });
     return true;
+  }
+
+  /** Apply pickup rewards and feedback. Subclasses override for custom pickups. */
+  grantReward(scene: GameScene): void {
+    gameState.addCoin();
+    audio.playCoin(scene, scene.time.now);
+    scene.burst(this.x, this.y, 0xffd166, 6);
   }
 }
