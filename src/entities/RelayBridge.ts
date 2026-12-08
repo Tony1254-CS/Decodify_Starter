@@ -74,12 +74,14 @@ export class RelayBridge extends Phaser.Physics.Arcade.Image {
     this.body.checkCollision.down = solid;
     this.body.checkCollision.left = solid;
     this.body.checkCollision.right = solid;
+    const energizedColor = this.invert ? 0xffb703 : 0x7ef2d0;
+    const idleColor = this.invert ? 0x6f4b12 : 0x5aa9f2;
     if (solid) {
-      this.setAlpha(expiring ? 0.72 : 1);
-      this.setTint(expiring ? 0xffd166 : 0x7ef2d0);
+      this.setAlpha(expiring ? 0.78 : 1);
+      this.setTint(expiring && !this.invert ? 0xffd166 : energizedColor);
     } else {
-      this.setAlpha(0.26);
-      this.setTint(0x5aa9f2);
+      this.setAlpha(expiring ? 0.52 : 0.3);
+      this.setTint(expiring && this.invert ? 0xffd166 : idleColor);
     }
   }
 }

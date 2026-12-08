@@ -17,6 +17,7 @@ export class HudScene extends Phaser.Scene {
   private wireText!: Phaser.GameObjects.Text;
   private pulseText!: Phaser.GameObjects.Text;
   private muteText!: Phaser.GameObjects.Text;
+  private aiStatusText!: Phaser.GameObjects.Text;
   private toast!: Phaser.GameObjects.Text;
   private toastTimer?: Phaser.Time.TimerEvent;
   private touch?: TouchControls;
@@ -76,6 +77,17 @@ export class HudScene extends Phaser.Scene {
         color: '#9fb4cc',
       })
       .setOrigin(1, 0.5)
+      .setDepth(DEPTH.hud);
+
+    this.aiStatusText = this.add
+      .text(GAME.WIDTH - 354, 10, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '9px',
+        fontStyle: 'bold',
+        color: '#9fb4cc',
+      })
+      .setOrigin(1, 0.5)
+      .setScrollFactor(0)
       .setDepth(DEPTH.hud);
 
     this.muteText = this.add
@@ -171,6 +183,10 @@ export class HudScene extends Phaser.Scene {
     this.coinsText.setText(`${gameState.coins}`);
     this.scoreText.setText(`SCORE ${gameState.score}`);
     this.muteText.setText(sound.isMuted ? '[M:OFF]' : '[M:ON]');
+    this.aiStatusText.setText(
+      gameState.aiMode === 'idle' ? '' : gameState.aiMode === 'live' ? 'AI · LIVE' : 'AI · OFFLINE',
+    );
+    this.aiStatusText.setColor(gameState.aiMode === 'live' ? '#7ef2d0' : '#b9c9dd');
     const filled = '♥'.repeat(gameState.lives);
     const empty = '♡'.repeat(Math.max(0, 3 - gameState.lives));
     this.livesText.setText(filled + empty);

@@ -141,7 +141,7 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Workshop build 0.1   ·   R resets saved progress', {
+      .text(centerX, GAME.HEIGHT - 28, 'SIGNAL OBSERVATORY · 5 STAGES   ·   R RESETS PROGRESS', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9d6e8',
@@ -165,7 +165,7 @@ export class TitleScene extends Phaser.Scene {
       this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
       this.resetTimer = this.time.delayedCall(2500, () => {
         this.resetArmed = false;
-        this.footer.setText('Workshop build 0.1   ·   R resets saved progress').setColor('#c9d6e8');
+        this.footer.setText('SIGNAL OBSERVATORY · 5 STAGES   ·   R RESETS PROGRESS').setColor('#c9d6e8');
       });
       return;
     }

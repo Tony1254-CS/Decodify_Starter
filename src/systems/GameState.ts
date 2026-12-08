@@ -36,6 +36,9 @@ class GameState {
     score: number;
     levelCoins: number;
   } | null = null;
+  private collectedRewards = new Set<string>();
+  private levelEntryCollected = new Set<string>();
+  private checkpointCollected = new Set<string>();
   private levelEntrySnapshot = { coins: 0, score: 0 };
 
   startRun(levelId: string): void {
@@ -45,6 +48,9 @@ class GameState {
     this.levelCoins = 0;
     this.currentLevelId = '';
     this.checkpoint = null;
+    this.collectedRewards.clear();
+    this.levelEntryCollected.clear();
+    this.checkpointCollected.clear();
     this.levelEntrySnapshot = { coins: 0, score: 0 };
     this.startLevel(levelId);
   }
@@ -61,15 +67,20 @@ class GameState {
       this.landingsInLevel = 0;
       this.deathsInLevel = 0;
       this.levelEntrySnapshot = { coins: this.coins, score: this.score };
+      this.collectedRewards.clear();
+      this.levelEntryCollected = new Set(this.collectedRewards);
+      this.checkpointCollected.clear();
     } else {
       if (this.checkpoint && this.checkpoint.levelId === levelId) {
         this.coins = this.checkpoint.coins;
         this.score = this.checkpoint.score;
         this.levelCoins = this.checkpoint.levelCoins;
+        this.restoreCollected(this.checkpointCollected);
       } else {
         this.coins = this.levelEntrySnapshot.coins;
         this.score = this.levelEntrySnapshot.score;
         this.levelCoins = 0;
+        this.restoreCollected(this.levelEntryCollected);
       }
       bus.emit('coins:changed', { coins: this.coins });
       bus.emit('score:changed', { score: this.score });
@@ -145,10 +156,25 @@ class GameState {
       score: this.score,
       levelCoins: this.levelCoins,
     };
+    this.checkpointCollected = new Set(this.collectedRewards);
   }
 
   clearCheckpoint(): void {
     this.checkpoint = null;
+    this.checkpointCollected.clear();
+  }
+
+  hasCollectedReward(rewardId: string): boolean {
+    return this.collectedRewards.has(rewardId);
+  }
+
+  markRewardCollected(rewardId: string): void {
+    if (rewardId) this.collectedRewards.add(rewardId);
+  }
+
+  private restoreCollected(snapshot: Set<string>): void {
+    this.collectedRewards.clear();
+    for (const rewardId of snapshot) this.collectedRewards.add(rewardId);
   }
 
   setAiStatus(mode: 'live' | 'offline' | 'idle', label: string): void {
@@ -187,6 +213,9 @@ class GameState {
     this.bridgeActiveUntil = 0;
     this.stunActiveUntil = 0;
     this.checkpoint = null;
+    this.collectedRewards.clear();
+    this.levelEntryCollected.clear();
+    this.checkpointCollected.clear();
     this.levelEntrySnapshot = { coins: 0, score: 0 };
     this.swapsInLevel = 0;
     this.takeoffsInLevel = 0;

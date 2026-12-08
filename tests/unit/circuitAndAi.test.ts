@@ -5,7 +5,7 @@ import { buildOfflineArchitectStage, composeArchitectStage } from '@/ai/CircuitD
 import { WORLDS } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { validateLevel } from '@/utils/validateLevel';
-import { verifyAndRepairLevel } from '@/utils/verifyReachability';
+import { hasReachableGoal, verifyAndRepairLevel } from '@/utils/verifyReachability';
 import type { LevelDef } from '@/types';
 
 describe('Campaign levels, signal routing & AI Circuit Architect', () => {
@@ -21,6 +21,12 @@ describe('Campaign levels, signal routing & AI Circuit Architect', () => {
       for (const obj of level.objects ?? []) {
         expect(contentSrc).toContain(`registerEntity('${obj.type}'`);
       }
+    }
+  });
+
+  it('certifies a traversable route through every authored campaign stage', () => {
+    for (const level of WORLDS.flatMap((world) => world.levels)) {
+      expect(hasReachableGoal(level), `${level.id} should have a reachable exit`).toBe(true);
     }
   });
 
@@ -66,9 +72,17 @@ describe('Campaign levels, signal routing & AI Circuit Architect', () => {
 
     const { level, repaired, notes } = verifyAndRepairLevel(raw);
     expect(repaired).toBe(true);
-    expect(notes.some((n) => n.includes('Auto-bridged'))).toBe(true);
+    expect(notes.some((n) => n.includes('Bridged wide floor gap'))).toBe(true);
     expect(level.objects?.some((o) => o.type === 'bridge.relay')).toBe(true);
     expect(validateLevel(level).errors).toEqual([]);
+  });
+
+  it('keeps the final encounter in the validated stage and protects it from unknown-object filtering', () => {
+    const finalLevel = WORLDS.flatMap((world) => world.levels).find((level) => level.id === '2-2')!;
+    expect(finalLevel.objects?.some((object) => object.type === 'enemy.warden')).toBe(true);
+    const repaired = verifyAndRepairLevel(finalLevel).level;
+    expect(repaired.objects?.filter((object) => object.type === 'enemy.warden')).toHaveLength(1);
+    expect(hasReachableGoal(repaired)).toBe(true);
   });
 
   it('builds valid deterministic offline architect stages for seeds 101, 202, 303', () => {

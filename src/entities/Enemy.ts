@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 
+export type StompResult = 'blocked' | 'damaged' | 'defeated';
+
 /**
  * Base class for anything the player can stomp.
  *
@@ -31,6 +33,12 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   protected abstract tick(time: number, delta: number): void;
+
+  /** Override for enemies that need a mechanic to be solved before a stomp. */
+  onStomp(_time: number): StompResult {
+    this.kill();
+    return 'defeated';
+  }
 
   /** Stomped: flatten, fade, then remove. */
   kill(): void {

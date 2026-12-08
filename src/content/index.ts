@@ -8,6 +8,7 @@ import { RelayBridge } from '@/entities/RelayBridge';
 import { RelayCapacitor } from '@/entities/RelayCapacitor';
 import { SignalBarrier } from '@/entities/SignalBarrier';
 import { Sentinel } from '@/entities/enemies/Sentinel';
+import { RelayWarden } from '@/entities/enemies/RelayWarden';
 import { Walker } from '@/entities/enemies/Walker';
 
 /**
@@ -59,6 +60,10 @@ registerEntity('bridge.relay', (scene, spec) => {
 });
 
 registerEntity('enemy.sentinel', (scene, spec) => new Sentinel(scene, spec.x, spec.y));
+
+registerEntity('enemy.warden', (scene, spec) =>
+  new RelayWarden(scene, spec.x, spec.y, Number(spec.range ?? 4)),
+);
 
 registerEntity('item.relay', (scene, spec) => new RelayCapacitor(scene, spec.x, spec.y));
 

@@ -2,20 +2,11 @@ import { askJson, askLines } from '@/ai/client';
 import { registerLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { seededRandom } from '@/utils/math';
+import { validateLevel } from '@/utils/validateLevel';
 import { verifyAndRepairLevel } from '@/utils/verifyReachability';
 import type { Npc } from '@/entities/Npc';
 import type { GameScene } from '@/scenes/GameScene';
 import type { LevelDef, SpawnSpec } from '@/types';
-
-function isAiConfigured(): boolean {
-  const env = import.meta.env as Record<string, unknown> | undefined;
-  const base = env?.VITE_AI_BASE_URL;
-  const key = env?.VITE_AI_API_KEY;
-  return Boolean(
-    (typeof base === 'string' && base.trim().length > 0) ||
-      (typeof key === 'string' && key.trim().length > 0),
-  );
-}
 
 async function withBudget<T>(promise: Promise<T | null>, budgetMs = 3000): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -32,13 +23,23 @@ async function withBudget<T>(promise: Promise<T | null>, budgetMs = 3000): Promi
 function isLevelCandidate(value: unknown): value is LevelDef {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const v = value as Partial<LevelDef>;
-  return (
-    typeof v.name === 'string' &&
-    Array.isArray(v.map) &&
-    v.map.length >= 12 &&
-    typeof v.playerStart === 'object' &&
-    v.playerStart !== null
-  );
+  if (
+    typeof v.name !== 'string' ||
+    !Array.isArray(v.map) ||
+    v.map.length < 15 ||
+    v.map.length > 17 ||
+    !v.map.every((row) => typeof row === 'string') ||
+    !v.map.every((row) => row.length === v.map![0].length) ||
+    v.map[0].length < 40 ||
+    v.map[0].length > 64 ||
+    !Array.isArray(v.objects) ||
+    v.objects.length > 80 ||
+    typeof v.playerStart !== 'object' ||
+    v.playerStart === null
+  ) {
+    return false;
+  }
+  return validateLevel(value).errors.length === 0;
 }
 
 /**
@@ -117,17 +118,24 @@ export function buildOfflineArchitectStage(seed: number): LevelDef {
 export async function composeArchitectStage(
   seed = (Date.now() % 899) + 100,
 ): Promise<{ level: LevelDef; source: 'live' | 'offline' }> {
-  if (isAiConfigured()) {
+  {
     const prompt =
-      `Generate a 56x17 platformer level JSON for Decodify (seed ${seed}). ` +
-      `Use "#" for solid floor on rows 15-16, "=" for one-way platforms, ` +
-      `playerStart {"x":2,"y":14}, and objects using types: ` +
-      `"bridge.relay", "enemy.sentinel", "item.relay", "hazard.barrier", "checkpoint", "coin", "goal".`;
+      `Create one original, fair Signal Observatory challenge for Decodify (seed ${seed}). ` +
+      `Return one LevelDef JSON object only. Use exactly 56 columns and 17 rows, ` +
+      `"#" as solid ground, "=" as one-way platforms, and spawn at {"x":2,"y":14}. ` +
+      `Ground rows 15-16 except for pits no wider than 5 tiles; bridge.relay modules ` +
+      `must cover every wider gap. Place exactly one goal near the far right on safe ground. ` +
+      `Available objects: coin, goal, bridge.relay, enemy.sentinel, enemy.warden, ` +
+      `hazard.barrier, item.relay, checkpoint, npc.oracle, npc.ada, npc.keeper, platform.moving. ` +
+      `Do not place a lethal hazard at the spawn or goal. Leave a safe route that teaches ` +
+      `TAKEOFF/LAND wire routing and can be completed with the default movement settings.`;
 
     const candidate = await withBudget(
       askJson<LevelDef>(prompt, isLevelCandidate, {
-        system: 'Output strictly valid Decodify LevelDef JSON. Rows must all have equal length.',
+        system:
+          'Output strictly valid Decodify LevelDef JSON with equal-width rows, numeric in-bounds object coordinates, and no markdown.',
         temperature: 0.7,
+        timeoutMs: 2800,
       }),
       3000,
     );
@@ -165,11 +173,8 @@ export function enhanceObservatoryNpc(scene: GameScene, token: number): void {
   const npc = npcs[0] as Npc | undefined;
   if (!npc) return;
 
-  if (!isAiConfigured()) {
-    if (gameState.aiMode === 'idle') {
-      gameState.setAiStatus('offline', '💾 OFFLINE ROM');
-    }
-    return;
+  if (gameState.aiMode === 'idle') {
+    gameState.setAiStatus('offline', '💾 OFFLINE ROM');
   }
 
   const prompt =
@@ -177,8 +182,8 @@ export function enhanceObservatoryNpc(scene: GameScene, token: number): void {
     `(deaths so far: ${gameState.deathsInLevel}, wire swaps: ${gameState.swapsInLevel}). ` +
     `Write 3 short helpful lines (max 12 words each) about using jump/land signals and E to swap wires.`;
 
-  void withBudget(askLines(prompt), 3000).then((lines) => {
-    if (token !== gameState.attemptToken || !npc.active) return;
+  void withBudget(askLines(prompt, { timeoutMs: 2800 }), 3000).then((lines) => {
+    if (token !== gameState.attemptToken || !npc.active || !scene.scene.isActive()) return;
     if (lines && lines.length > 0) {
       const bounded = lines.slice(0, 3).map((l) => l.slice(0, 80));
       npc.setLines(bounded);

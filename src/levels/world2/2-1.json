@@ -136,6 +136,16 @@
       "invert": true
     },
     {
+      "type": "bridge.relay",
+      "x": 15,
+      "y": 14
+    },
+    {
+      "type": "bridge.relay",
+      "x": 18,
+      "y": 14
+    },
+    {
       "type": "enemy.sentinel",
       "x": 22,
       "y": 14
@@ -162,6 +172,16 @@
       "invert": false
     },
     {
+      "type": "bridge.relay",
+      "x": 36,
+      "y": 14
+    },
+    {
+      "type": "bridge.relay",
+      "x": 39,
+      "y": 14
+    },
+    {
       "type": "enemy.sentinel",
       "x": 43,
       "y": 14
@@ -176,6 +196,16 @@
       "x": 50,
       "y": 15,
       "invert": true
+    },
+    {
+      "type": "bridge.relay",
+      "x": 49,
+      "y": 14
+    },
+    {
+      "type": "bridge.relay",
+      "x": 52,
+      "y": 14
     },
     {
       "type": "hazard.barrier",

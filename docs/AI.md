@@ -2,7 +2,7 @@
 
 > **How scoring works:** The base game accounts for 100% of the core rubric (`30% Gameplay, 25% Technical, 25% Creativity, 20% Craft`). Shipping a working runtime AI feature (generated levels, NPCs, or dialogue) earns **up to +15% bonus**, provided the game still plays normally when the model is slow, wrong, or offline.
 
-This guide is optional. The base game never imports an AI module and never makes a network request. Everything below is a seam you can wire in when ready.
+AI is optional to play, but this build includes a runtime Track E feature: contextual NPC hints and the Circuit Architect. Authored levels and dialogue remain playable without a model.
 
 ---
 
@@ -24,14 +24,14 @@ This guide is optional. The base game never imports an AI module and never makes
 
 | File                         | What it does                                                          |
 | ---------------------------- | --------------------------------------------------------------------- |
-| `src/ai/client.ts`           | `ask`, `askJson`, `askLines` for any OpenAI-compatible `/v1` endpoint |
-| `.env.example`               | The three variables you copy into `.env.local`                        |
-| `vite.config.ts`             | `/llm` dev proxy → `FREELLMAPI_URL` (default `http://localhost:3001`) |
+| `src/ai/client.ts`           | `ask`, `askJson`, `askLines`; aborts requests at the caller's deadline |
+| `.env.example`               | Secret-free settings template; copy to ignored `.env.local`           |
+| `vite.config.ts`             | Server-side `/llm` proxy for Groq or a local compatible gateway        |
 | `src/levels/worlds.ts`       | `registerLevel(level)` + `getLevel(id)` for runtime levels            |
 | `src/entities/Npc.ts`        | `setLines(lines)` to replace dialogue after creation                  |
-| `src/utils/validateLevel.ts` | `validateLevel()` / `assertValidLevel()` for generated maps           |
+| `src/utils/verifyReachability.ts` | Validates and repairs maps, then checks sampled jump reachability |
 
-Nothing is wired in. You choose the feature.
+The feature is wired through `src/ai/CircuitDirector.ts`; `G` opens the architect, and NPC hints are requested in the background.
 
 ---
 
@@ -55,14 +55,16 @@ cp .env.example .env.local
 
 ```dotenv
 VITE_AI_BASE_URL=/llm/v1
-VITE_AI_API_KEY=your-unified-key
 VITE_AI_MODEL=auto
 FREELLMAPI_URL=http://localhost:3001
+FREELLMAPI_API_KEY=your-local-gateway-key
 ```
+
+Provider credentials must stay in server-only variables. Never put a key in a `VITE_*` variable; Vite exposes those values in the browser bundle.
 
 ### Option B: Any OpenAI-compatible `/v1` endpoint
 
-Point `FREELLMAPI_URL` at the provider's base URL (e.g., `https://api.groq.com/openai` or `https://generativelanguage.googleapis.com/v1beta/openai` with `VITE_AI_BASE_URL=/llm`), and set `VITE_AI_API_KEY` and `VITE_AI_MODEL` in `.env.local`. Never commit `.env.local`.
+For Groq, set `GROQ_API_KEY` and a supported `VITE_AI_MODEL` in `.env.local`; the Vite dev proxy adds the credential on the server. For another local OpenAI-compatible gateway, set `FREELLMAPI_URL` and, when required, `FREELLMAPI_API_KEY`. Never commit `.env.local`.
 
 Start the game:
 
@@ -70,9 +72,7 @@ Start the game:
 npm run dev
 ```
 
-The browser calls `/llm/v1/chat/completions`; Vite forwards it to
-`http://localhost:3001/v1/chat/completions`. That avoids CORS without writing a
-server.
+The browser calls `/llm/v1/chat/completions`; Vite forwards it and keeps any provider credential on the server. If the gateway is unreachable, the proxy returns an empty completion and the game uses its local fallback.
 
 ### Verify in ten seconds
 
@@ -266,7 +266,7 @@ level in the system prompt teaches more than a page of adjectives.
 | Failure                     | What should happen                                            |
 | --------------------------- | ------------------------------------------------------------- |
 | Gateway is not running      | Game loads and plays; AI feature is hidden or shows fallback  |
-| Request times out           | Same; `ask` resolves `null` after ~25 s                       |
+| Request times out           | Same; the Circuit Architect uses its deterministic fallback after 2.8 s |
 | Model returns prose         | `askJson` returns `null`; fallback level/dialogue remains     |
 | Model returns invalid map   | `validateLevel` rejects it; retry once, then fallback         |
 | Player restarts mid-request | Callback checks `npc.active` / scene state before applying    |
@@ -282,15 +282,15 @@ success case.
 
 The Vite proxy only exists in `npm run dev`. A production build is static, so:
 
-- **Best:** a tiny serverless function (Vercel/Netlify) that holds the key and
-  forwards `/api/llm/*` to your gateway. Point `VITE_AI_BASE_URL` at it.
+- **For live AI on a deployed site:** add a server-side function that holds the
+  key and forwards requests. The included Vite proxy exists only in development.
 - **Acceptable for a local demo:** run the gateway on the judging machine and
   keep the dev server. Do not ship a real key in the bundle.
 - **Never:** commit `.env.local`, or put a provider key in `import.meta.env`
   with a `VITE_` prefix. Anything `VITE_`-prefixed is public.
 
-`VITE_AI_BASE_URL` is public by design (it is a URL). `VITE_AI_API_KEY` is only
-acceptable for a throwaway local key on a machine you control.
+`VITE_AI_BASE_URL` is public by design (it is a URL). Provider keys belong in
+server-only variables such as `GROQ_API_KEY` or `FREELLMAPI_API_KEY`.
 
 ---
 
@@ -314,7 +314,7 @@ acceptable for a throwaway local key on a machine you control.
 | -------------------------------- | ------------------------------------------ | ------------------------------------------------------------ |
 | `fetch('/llm/v1/models')` is 404 | gateway not on `:3001`, or wrong base path | set `FREELLMAPI_URL`; confirm `/v1` is the API root          |
 | Browser CORS error               | calling the gateway URL directly           | use `/llm/v1` through the dev proxy                          |
-| `401` / `403`                    | missing or wrong unified key               | set `VITE_AI_API_KEY` in `.env.local`, restart `npm run dev` |
+| `401` / `403`                    | missing or wrong gateway key               | set `GROQ_API_KEY` or `FREELLMAPI_API_KEY`, restart `npm run dev` |
 | Always `null`                    | gateway down, timeout, or model error      | check the gateway logs; call `/v1/models` first              |
 | Level starts then crashes        | invalid LevelDef slipped past validation   | call `validateLevel` in the `askJson` guard                  |
 | Dialogue never changes           | request finished after scene restart       | guard with `npc.active`; keep authored fallback lines        |
@@ -324,9 +324,9 @@ acceptable for a throwaway local key on a machine you control.
 
 ## The one-paragraph version
 
-Run FreeLLMAPI locally, copy `.env.example` to `.env.local`, and the kit can ask
-an OpenAI-compatible model for text and JSON. Use `askLines` to rewrite NPC
-dialogue, `askJson` + `validateLevel` + `registerLevel` to generate a playable
-level, and the same seams to build a cast. Keep authored content as the
-fallback, never await inside the game loop, validate every response, and demo
-the game with the gateway switched off. That is a real AI bonus feature.
+Run a local OpenAI-compatible gateway or configure Groq through the Vite proxy.
+The game uses `askLines` for contextual NPC hints and `askJson` for the Circuit
+Architect. Generated stages are size-limited, schema-checked, passed through
+`verifyAndRepairLevel`, and replaced by a deterministic stage on failure. Prove
+both a real provider request and offline play in the demo; mocked tests verify
+the integration path but do not prove provider availability.

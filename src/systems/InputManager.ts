@@ -1,6 +1,6 @@
 /**
  * One global input abstraction: keyboard today, touch (and whatever you add)
- * behind the same four intents.
+ * behind the same movement and signal intents.
  *
  * Game code never asks "is Space down?" — it asks for the *intent*:
  * `input.left`, `input.right`, `input.jumpHeld`, `input.consumeJump()`.
@@ -18,7 +18,7 @@ class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
   private swapQueued = false;
-  private touch = { left: false, right: false, jump: false, swap: false };
+  private touch = { left: false, right: false, down: false, jump: false, swap: false };
 
   constructor() {
     if (typeof window === 'undefined') return;
@@ -46,7 +46,7 @@ class InputManager {
 
   private onBlur = (): void => {
     this.held.clear();
-    this.touch.left = this.touch.right = this.touch.jump = this.touch.swap = false;
+    this.touch.left = this.touch.right = this.touch.down = this.touch.jump = this.touch.swap = false;
     this.jumpQueued = false;
     this.swapQueued = false;
   };
@@ -60,7 +60,7 @@ class InputManager {
   }
 
   get down(): boolean {
-    return DOWN_KEYS.some((k) => this.held.has(k));
+    return this.touch.down || DOWN_KEYS.some((k) => this.held.has(k));
   }
 
   /** True while a jump button is held — used for variable jump height. */
@@ -86,7 +86,7 @@ class InputManager {
   }
 
   /** Called by on-screen touch buttons. */
-  setTouch(action: 'left' | 'right' | 'jump' | 'swap', down: boolean): void {
+  setTouch(action: 'left' | 'right' | 'down' | 'jump' | 'swap', down: boolean): void {
     this.touch[action] = down;
     if (action === 'jump' && down) this.jumpQueued = true;
     if (action === 'swap' && down) this.swapQueued = true;

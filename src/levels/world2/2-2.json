@@ -13,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Final Beacon Core: chain Relay Capacitors in mid-air to power bridges and stun Sentinels!",
+  "hint": "Final trial: switch to Wire B, trigger STUN on takeoff, and break the three-phase Relay Warden's armor.",
   "map": [
     "................................................................",
     "................................................................",
@@ -27,7 +27,7 @@
     "................................................................",
     "................................................................",
     "................................................................",
-    "..........................#..........................#..........",
+    "..........................#.....................................",
     "................................................................",
     "................................................................",
     "##############.........##############........###################",
@@ -40,8 +40,8 @@
       "y": 14,
       "name": "Oracle",
       "lines": [
-        "The Beacon Core lies ahead. Chain Relay Capacitors to stay airborne!",
-        "Both BRIDGE and STUN fire simultaneously on capacitor pickup."
+        "The Relay Warden seals the Beacon. It only takes damage during STUN.",
+        "Switch to Wire B: takeoff fires STUN. Capacitors also open a window."
       ]
     },
     {
@@ -147,6 +147,21 @@
       "invert": false
     },
     {
+      "type": "bridge.relay",
+      "x": 15,
+      "y": 14
+    },
+    {
+      "type": "bridge.relay",
+      "x": 18,
+      "y": 14
+    },
+    {
+      "type": "bridge.relay",
+      "x": 21,
+      "y": 14
+    },
+    {
       "type": "hazard.barrier",
       "x": 26,
       "y": 14
@@ -181,27 +196,33 @@
       "type": "bridge.relay",
       "x": 43,
       "y": 15,
-      "invert": true
+      "invert": false
     },
     {
-      "type": "enemy.sentinel",
-      "x": 49,
+      "type": "bridge.relay",
+      "x": 38,
       "y": 14
     },
     {
-      "type": "hazard.barrier",
+      "type": "bridge.relay",
+      "x": 41,
+      "y": 14
+    },
+    {
+      "type": "bridge.relay",
+      "x": 44,
+      "y": 14
+    },
+    {
+      "type": "checkpoint",
+      "x": 46,
+      "y": 14
+    },
+    {
+      "type": "enemy.warden",
       "x": 53,
-      "y": 14
-    },
-    {
-      "type": "hazard.barrier",
-      "x": 53,
-      "y": 13
-    },
-    {
-      "type": "enemy.sentinel",
-      "x": 57,
-      "y": 14
+      "y": 14,
+      "range": 3
     },
     {
       "type": "goal",

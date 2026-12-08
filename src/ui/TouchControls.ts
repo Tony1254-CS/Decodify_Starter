@@ -18,6 +18,7 @@ export class TouchControls {
     this.makeButton(168, GAME.HEIGHT - 76, 38, '▶', 'right');
     this.makeButton(GAME.WIDTH - 176, GAME.HEIGHT - 76, 38, '⇄', 'swap');
     this.makeButton(GAME.WIDTH - 84, GAME.HEIGHT - 92, 46, '⤒', 'jump');
+    this.makeButton(GAME.WIDTH - 84, GAME.HEIGHT - 28, 28, '↓', 'down');
   }
 
   private makeButton(
@@ -25,7 +26,7 @@ export class TouchControls {
     y: number,
     radius: number,
     glyph: string,
-    action: 'left' | 'right' | 'jump' | 'swap',
+    action: 'left' | 'right' | 'down' | 'jump' | 'swap',
   ): void {
     const circle = this.scene.add
       .circle(x, y, radius, 0xffffff, 0.16)
@@ -60,6 +61,7 @@ export class TouchControls {
   destroy(): void {
     input.setTouch('left', false);
     input.setTouch('right', false);
+    input.setTouch('down', false);
     input.setTouch('jump', false);
     input.setTouch('swap', false);
     this.objects.forEach((object) => object.destroy());

@@ -5,6 +5,7 @@ import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
+import { computeMasteryRank, maxCollectiblesInLevel } from '@/utils/levelMastery';
 import type { RunResult } from '@/types';
 
 /** End-of-level / game-over screen. */
@@ -73,11 +74,12 @@ export class ResultScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     if (complete && best) {
+      const available = level ? maxCollectiblesInLevel(level) : 0;
       this.add
         .text(
           GAME.WIDTH / 2,
           316,
-          `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
+          `SIGNAL MASTERY  ${computeMasteryRank(data.coins, available)}   ·   ${data.coins}/${available} collectibles`,
           {
             fontFamily: GAME.MONO,
             fontSize: '13px',

@@ -46,7 +46,8 @@ Collecting a mid-air **Relay Capacitor** (`item.relay`, `+50 pts`) fires **both 
 - **`2-2` — The Observatory Beacon** (`void`): Finale stage chaining aerial Relay Capacitors across normal and inverted relays.
 
 ### AI Bonus Stage (`[G]`)
-- **`ai-architect` — AI Circuit Architect** (`cyber`): Dynamically generates a 56×17 challenge via `src/ai/CircuitDirector.ts` (3s timeout budget) and runs `verifyAndRepairLevel()` to guarantee reachability.
+- **`ai-architect` — AI Circuit Architect** (`cyber`): Requests a bounded 56×17 challenge, then checks structure and sampled jump-arc reachability. Invalid, unreachable, timed-out, or offline responses use the deterministic local composer.
+- **`2-2` — Relay Warden finale** (`void`): A three-phase guardian only takes damage during a STUN window. Switch to Wire B to route TAKEOFF to STUN, or chain a Relay Capacitor; a checkpoint protects the encounter attempt.
 
 ---
 
@@ -57,14 +58,17 @@ Collecting a mid-air **Relay Capacitor** (`item.relay`, `+50 pts`) fires **both 
 - `item.relay` (`src/entities/RelayCapacitor.ts`): Mid-air dual-pulse orb (`BRIDGE + STUN` + upward bounce).
 - `hazard.barrier` (`src/entities/SignalBarrier.ts`): Laser barriers disarmed while `STUN` is active.
 - `checkpoint` (`src/entities/Checkpoint.ts`): Restore beacons that snapshot respawn coordinates and run score/coins (preventing score-farming on death).
+- `enemy.warden` (`src/entities/enemies/RelayWarden.ts`): Three-phase final encounter that speeds up as its armor is broken; each hit requires a live STUN window, and the beacon stays sealed until the Warden is defeated.
+- **Signal Mastery ranks:** Completed stages earn S/A/B ranks from collectible completion; level select shows best rank and score for replay targets.
 - **Procedural Canvas 2D Art & Web Audio Synth:** All sprites, themed tiles (`meadow`, `dusk`, `cyber`, `cave`, `void`), starfields, and multi-note synth SFX (`src/systems/SoundManager.ts`) are 100% self-contained in TypeScript with zero external copyrighted assets.
 
 ---
 
 ## Offline & Live AI Behavior (Track E)
 
-- **Live Mode:** When `.env.local` points to FreeLLMAPI or any OpenAI-compatible `/v1` gateway, `CircuitDirector` generates dynamic NPC dialogue (`enhanceObservatoryNpc`) and custom procedural layouts (`composeArchitectStage`), both capped by a strict `3,000 ms` timeout and validated by `verifyAndRepairLevel()`.
-- **Offline Fallback:** If `.env.local` is absent or the LLM gateway is stopped/unreachable, `CircuitDirector` immediately falls back to deterministic offline ROM dialogue and `buildOfflineArchitectStage(seed)` with zero errors, zero hangs, and zero network stalls.
+- **Live development mode:** `npm run dev` proxies `/llm/v1` through Vite. For Groq, set `GROQ_API_KEY` and a supported `VITE_AI_MODEL` in the ignored `.env.local`; the key stays in the dev server. For a local OpenAI-compatible gateway, set `FREELLMAPI_URL` and, if required, `FREELLMAPI_API_KEY`. Do not use `VITE_AI_API_KEY`: browser-prefixed variables are public.
+- **Bounded output:** AI level output must fit the schema and size limits, then passes the same level validator and sampled jump-arc reachability checker as the deterministic composer. Bad output falls back to the offline stage.
+- **Offline behavior:** With no gateway, the dev proxy returns an empty response; network failures, invalid replies, and 2.8-second request timeouts resolve to the seeded local composer. Authored NPC lines remain in place when AI is unavailable. Static hosting runs offline unless a separate server-side proxy is deployed.
 
 ---
 
@@ -73,10 +77,10 @@ Collecting a mid-air **Relay Capacitor** (`item.relay`, `+50 pts`) fires **both 
 ```bash
 npm install
 npm run check      # identity check + secret scan + validate + typecheck + vitest + vite build
-npm run test:e2e   # Playwright end-to-end smoke tests (requires `npx playwright install chromium`)
+npm run test:e2e   # Playwright: signal routing, checkpoint rollback, AI fallback/mock, Warden gate
 ```
 
 ### Recommended 3-Minute Demo Video Outline
-1. **0:00–1:15 — Gameplay & Core Hook:** Boot `Decodify`, press `U` on Level Select, showcase `1-1` (`TAKEOFF→BRIDGE`, `LAND→STUN`), `1-3` (`SignalBarrier` + `S` drop-through), and `2-1` (inverted relays with `E` wire swap).
-2. **1:15–2:15 — Technical Architecture:** Show `GameState` signal routing, `RelayBridge` anti-wedge sync, `SoundManager` Web Audio synth, and `npm run check` passing.
-3. **2:15–3:00 — AI & Offline Proof:** Press `G` on Level Select to play AI Circuit Architect, showing instant offline deterministic fallback and `verifyAndRepairLevel()` unit tests.
+1. **0:00–1:15 — Gameplay:** Show a wire swap changing TAKEOFF/LAND outputs, a relay crossing, the stun gate, and the three-phase Warden fight. Demonstrate the S/A/B completion rank.
+2. **1:15–2:15 — Technical execution:** Show the pure signal-routing state, reachability repair, checkpoint reward snapshot, level data, and passing submission check.
+3. **2:15–3:00 — AI proof:** Press `G` with the local gateway enabled to show one live response, then stop the gateway and show the deterministic offline stage. Do not describe a mocked response as a live provider call.

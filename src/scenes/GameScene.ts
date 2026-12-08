@@ -11,6 +11,7 @@ import { Checkpoint } from '@/entities/Checkpoint';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import { Sentinel } from '@/entities/enemies/Sentinel';
+import { RelayWarden } from '@/entities/enemies/RelayWarden';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
@@ -58,6 +59,7 @@ export class GameScene extends Phaser.Scene {
   private checkpoints: Checkpoint[] = [];
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
+  private lastWardenSealHintAt = 0;
 
   constructor() {
     super(SCENES.GAME);
@@ -78,6 +80,7 @@ export class GameScene extends Phaser.Scene {
     this.barriers = [];
     this.checkpoints = [];
     this.platformPrev.clear();
+    this.lastWardenSealHintAt = 0;
     gameState.startLevel(def.id);
     input.clearTransient();
 
@@ -173,7 +176,7 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  override update(time: number, delta: number): void {
+  override update(_time: number, delta: number): void {
     if (!this.level || !this.player) return;
 
     // Live-tunable gravity.
@@ -181,14 +184,18 @@ export class GameScene extends Phaser.Scene {
 
     if (this.finished || this.dying) return;
 
+    // Scene time pauses with gameplay, keeping signal windows and the HUD in
+    // sync across Esc/P pause and resume.
+    const now = this.time.now;
+
     for (const bridge of this.bridges) {
-      bridge.syncSignal(time, this.player.body);
+      bridge.syncSignal(now, this.player.body);
     }
     for (const barrier of this.barriers) {
-      barrier.syncSignal(time);
+      barrier.syncSignal(now);
     }
 
-    this.player.update(time, delta);
+    this.player.update(now, delta);
     this.carryRiders();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
@@ -249,6 +256,16 @@ export class GameScene extends Phaser.Scene {
 
     if (this.level.goal) {
       this.physics.add.overlap(this.player, this.level.goal, () => {
+        const livingWarden = this.groups.enemies
+          .getChildren()
+          .find((child) => child instanceof RelayWarden && child.alive);
+        if (livingWarden) {
+          if (this.time.now - this.lastWardenSealHintAt > 1100) {
+            this.floatText(this.level.goal!.x, this.level.goal!.y - 42, 'CORE SEALED · STUN THE WARDEN', '#ffbd66');
+            this.lastWardenSealHintAt = this.time.now;
+          }
+          return;
+        }
         this.completeLevel();
       });
     }
@@ -277,6 +294,7 @@ export class GameScene extends Phaser.Scene {
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
+    gameState.markRewardCollected(String(coin.getData('rewardId') ?? ''));
     gameState.addCoin();
     if (coin.bonusScore > 0) gameState.addScore(coin.bonusScore);
 
@@ -308,12 +326,23 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (stomping) {
-      enemy.kill();
+      const stompResult = enemy.onStomp(this.time.now);
       player.bounce();
-      gameState.addScore(enemy.points);
       sound.playStomp();
-      this.floatText(enemy.x, enemy.y - 16, `+${enemy.points}`, '#7ef2d0');
-      this.burst(enemy.x, enemy.y, 0x9a6cff, 8);
+      if (stompResult === 'blocked') {
+        this.floatText(enemy.x, enemy.y - 22, 'STUN WINDOW REQUIRED', '#ffd166');
+        sound.playSwap();
+      } else if (stompResult === 'damaged') {
+        gameState.addScore(100);
+        const health = enemy instanceof RelayWarden ? enemy.remainingHealth : 0;
+        this.floatText(enemy.x, enemy.y - 24, `ARMOR DOWN · ${health}/3`, '#7ef2d0');
+        this.burst(enemy.x, enemy.y, 0xffbd66, 12);
+      } else {
+        gameState.addScore(enemy.points);
+        gameState.markRewardCollected(String(enemy.getData('rewardId') ?? ''));
+        this.floatText(enemy.x, enemy.y - 16, `+${enemy.points}`, '#7ef2d0');
+        this.burst(enemy.x, enemy.y, 0x9a6cff, 10);
+      }
       this.cameras.main.shake(70, 0.0035);
       return;
     }

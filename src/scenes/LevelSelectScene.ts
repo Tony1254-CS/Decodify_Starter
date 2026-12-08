@@ -6,6 +6,7 @@ import { createBackground } from '@/core/background';
 import { WORLDS } from '@/levels/worlds';
 import { save } from '@/systems/SaveManager';
 import { gameState } from '@/systems/GameState';
+import { computeMasteryRank, maxCollectiblesInLevel } from '@/utils/levelMastery';
 import type { LevelDef } from '@/types';
 
 interface Card {
@@ -24,6 +25,8 @@ export class LevelSelectScene extends Phaser.Scene {
   private cards: Card[] = [];
   private selected = 0;
   private architectBusy = false;
+  private compositionToken = 0;
+  private compositionStatus?: Phaser.GameObjects.Text;
 
   constructor() {
     super(SCENES.LEVEL_SELECT);
@@ -33,6 +36,7 @@ export class LevelSelectScene extends Phaser.Scene {
     this.cards = [];
     this.selected = 0;
     this.architectBusy = false;
+    this.compositionToken += 1;
 
     const theme = resolveTheme('cyber');
     createBackground(this, theme, GAME.WIDTH);
@@ -90,6 +94,14 @@ export class LevelSelectScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
 
+    this.compositionStatus = this.add
+      .text(GAME.WIDTH / 2, GAME.HEIGHT - 52, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5);
+
     this.select(0);
 
     this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
@@ -112,6 +124,10 @@ export class LevelSelectScene extends Phaser.Scene {
         this.select(index);
         this.startSelected();
       }
+    });
+    this.events.once('shutdown', () => {
+      this.compositionToken += 1;
+      this.architectBusy = false;
     });
   }
 
@@ -150,8 +166,12 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const best = save.bestFor(level.id);
+    const collectibleCount = maxCollectiblesInLevel(level);
+    const statsText = best
+      ? `${best.coins}/${collectibleCount} · Rank ${computeMasteryRank(best.coins, collectibleCount)} · ${best.score} pts`
+      : `${collectibleCount} collectibles`;
     const stats = this.add
-      .text(0, 20, best ? `${best.coins} coins · ${best.score} pts` : 'not played yet', {
+      .text(0, 20, statsText, {
         fontFamily: GAME.MONO,
         fontSize: '11px',
         color: '#b9c9dd',
@@ -273,11 +293,20 @@ export class LevelSelectScene extends Phaser.Scene {
   private startAiArchitect(): void {
     if (this.architectBusy) return;
     this.architectBusy = true;
-    void composeArchitectStage().then(({ level }) => {
-      this.architectBusy = false;
-      if (!this.scene.isActive(SCENES.LEVEL_SELECT)) return;
-      gameState.startRun(level.id);
-      this.scene.start(SCENES.GAME, { levelId: level.id });
-    });
+    const token = ++this.compositionToken;
+    this.compositionStatus?.setText('COMPOSING SIGNAL CIRCUIT · 2.8 S REQUEST LIMIT');
+    void composeArchitectStage()
+      .then(({ level, source }) => {
+        if (token !== this.compositionToken || !this.scene.isActive(SCENES.LEVEL_SELECT)) return;
+        this.architectBusy = false;
+        this.compositionStatus?.setText(source === 'live' ? 'LIVE CIRCUIT VERIFIED' : 'OFFLINE CIRCUIT READY');
+        gameState.startRun(level.id);
+        this.scene.start(SCENES.GAME, { levelId: level.id });
+      })
+      .catch(() => {
+        if (token !== this.compositionToken) return;
+        this.architectBusy = false;
+        this.compositionStatus?.setText('CIRCUIT COMPOSITION FAILED · PRESS G TO RETRY');
+      });
   }
 }

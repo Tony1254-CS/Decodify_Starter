@@ -5,6 +5,7 @@ import { TEX } from '@/core/textures';
 import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
+import { gameState } from '@/systems/GameState';
 import { tileCenter } from '@/utils/math';
 import type { GameScene } from '@/scenes/GameScene';
 import type { Goal } from '@/entities/Goal';
@@ -166,14 +167,25 @@ export class LevelManager {
 
   private spawnObjects(): void {
     for (const spec of this.def.objects ?? []) {
+      const rewardId = `${this.def.id}:${spec.type}:${spec.x}:${spec.y}`;
+      const persistentReward =
+        spec.type === 'coin' ||
+        spec.type === 'item.relay' ||
+        spec.type === 'enemy.walker' ||
+        spec.type === 'enemy.sentinel' ||
+        spec.type === 'enemy.warden';
+      if (persistentReward && gameState.hasCollectedReward(rewardId)) continue;
+
       const world = {
         ...spec,
         x: tileCenter(spec.x, this.tileSize),
         y: tileCenter(spec.y, this.tileSize),
+        rewardId,
       };
 
       const object = createEntity(this.scene, world);
       if (!object) continue;
+      object.setData('rewardId', rewardId);
       this.spawned.push(object);
 
       if (spec.type === 'goal') this.goal = object as Goal;
