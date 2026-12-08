@@ -55,6 +55,12 @@ export function aiConfig(): AiConfig {
  * CORS, timeout, bad status, empty reply) so callers can fall back silently.
  */
 export async function ask(prompt: string, options: AskOptions = {}): Promise<string | null> {
+  // Static hosts have no Vite /llm proxy. Only call /llm on dev/local preview
+  // or when an explicit VITE_AI_BASE_URL is configured (prevents static 404s).
+  const isLocalHost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+  if (!import.meta.env.DEV && !env('VITE_AI_BASE_URL') && !isLocalHost) return null;
   const { baseUrl, model } = aiConfig();
   const controller = new AbortController();
   const timeout = setTimeout(

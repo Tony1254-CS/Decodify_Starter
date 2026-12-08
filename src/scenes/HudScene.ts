@@ -61,9 +61,9 @@ export class HudScene extends Phaser.Scene {
       .setShadow(0, 2, '#00000088', 3);
 
     this.wireText = this.add
-      .text(GAME.WIDTH / 2, 34, '', {
+      .text(GAME.WIDTH / 2, 35, '', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: '11px',
         fontStyle: 'bold',
         color: '#7ef2d0',
       })
@@ -80,32 +80,35 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud);
 
     this.aiStatusText = this.add
-      .text(GAME.WIDTH - 354, 10, '', {
+      .text(190, 27, '', {
         fontFamily: GAME.MONO,
-        fontSize: '9px',
+        fontSize: '10px',
         fontStyle: 'bold',
         color: '#9fb4cc',
       })
-      .setOrigin(1, 0.5)
+      .setOrigin(0, 0.5)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud);
 
     this.muteText = this.add
-      .text(GAME.WIDTH - 146, 27, '', {
+      .text(GAME.WIDTH - 96, 27, '', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: '#dbe7ff',
+        fontSize: '10px',
+        color: '#ffffff',
+        backgroundColor: '#176448',
+        padding: { x: 7, y: 5 },
       })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => {
-        sound.toggleMute();
+        const muted = sound.toggleMute();
         this.refreshStats();
+        this.showToast(muted ? 'Music and sound effects muted · M to restore' : 'Music and sound effects on');
       });
 
     this.livesText = this.add
-      .text(GAME.WIDTH - 56, 27, '', { fontFamily: GAME.FONT, fontSize: '19px', color: '#ff8ba5' })
+      .text(GAME.WIDTH - 48, 27, '', { fontFamily: GAME.FONT, fontSize: '19px', color: '#ff8ba5' })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
 
@@ -182,7 +185,9 @@ export class HudScene extends Phaser.Scene {
   private refreshStats(): void {
     this.coinsText.setText(`${gameState.coins}`);
     this.scoreText.setText(`SCORE ${gameState.score}`);
-    this.muteText.setText(sound.isMuted ? '[M:OFF]' : '[M:ON]');
+    this.muteText
+      .setText(sound.isMuted ? 'SFX OFF [M]' : 'SFX ON [M]')
+      .setStyle({ backgroundColor: sound.isMuted ? '#6b2938' : '#176448' });
     this.aiStatusText.setText(
       gameState.aiMode === 'idle' ? '' : gameState.aiMode === 'live' ? 'AI · LIVE' : 'AI · OFFLINE',
     );
@@ -194,9 +199,9 @@ export class HudScene extends Phaser.Scene {
 
   private refreshWiring(): void {
     if (gameState.wiring === 'A') {
-      this.wireText.setText('WIRE A [JUMP→BRIDGE | LAND→STUN]').setColor('#7ef2d0');
+      this.wireText.setText('WIRE A · JUMP→BRIDGE · LAND→STUN').setColor('#7ef2d0');
     } else {
-      this.wireText.setText('WIRE B [JUMP→STUN | LAND→BRIDGE]').setColor('#ffd166');
+      this.wireText.setText('WIRE B · JUMP→STUN · LAND→BRIDGE').setColor('#ffd166');
     }
   }
 

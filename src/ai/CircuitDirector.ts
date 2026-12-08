@@ -8,6 +8,14 @@ import type { Npc } from '@/entities/Npc';
 import type { GameScene } from '@/scenes/GameScene';
 import type { LevelDef, SpawnSpec } from '@/types';
 
+export type ArchitectMode = 'relay-lab' | 'parasite-hunt' | 'warden-arena';
+
+const MODE_DETAILS: Record<ArchitectMode, { title: string; rule: string }> = {
+  'relay-lab': { title: 'Relay Lab', rule: 'Build around relay bridges and safe wire swaps.' },
+  'parasite-hunt': { title: 'Signal Parasite', rule: 'Include one enemy.parasite before the goal and teach its STUN counter.' },
+  'warden-arena': { title: 'Warden Arena', rule: 'Include one checkpoint and one enemy.warden before the goal.' },
+};
+
 async function withBudget<T>(promise: Promise<T | null>, budgetMs = 3000): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
@@ -46,7 +54,7 @@ function isLevelCandidate(value: unknown): value is LevelDef {
  * Deterministic offline fallback stage generator for the AI Circuit Architect.
  * Produces a validated, reachable 56x17 Observatory stage for any seed.
  */
-export function buildOfflineArchitectStage(seed: number): LevelDef {
+export function buildOfflineArchitectStage(seed: number, mode: ArchitectMode = 'relay-lab'): LevelDef {
   const rand = seededRandom(seed);
   const width = 56;
   const height = 17;
@@ -96,14 +104,24 @@ export function buildOfflineArchitectStage(seed: number): LevelDef {
     objects.push({ type: 'coin', x: cx, y: cx >= 23 && cx <= 26 ? 10 : 13 });
   }
 
+  if (mode === 'parasite-hunt') objects.push({ type: 'enemy.parasite', x: 45, y: 12 });
+  if (mode === 'warden-arena') {
+    objects.push({ type: 'checkpoint', x: 42, y: 14 });
+    objects.push({ type: 'enemy.warden', x: 48, y: 14, range: 2 });
+  }
+
   const raw: LevelDef = {
     id: 'ai-architect',
     world: 2,
-    name: `Circuit Architect #${seed}`,
+    name: `${MODE_DETAILS[mode].title} #${seed}`,
     theme: 'cyber',
     playerStart: { x: 2, y: 14 },
     legend: { '#': 'solid', '=': 'oneway', '^': 'spike', S: 'spring' },
-    hint: `Circuit Architect #${seed} · Offline ROM ready. Press E to swap wires!`,
+    hint: mode === 'parasite-hunt'
+      ? 'Signal Parasite learns repeated jumps. Read its warning, vary your pulse, or STUN it.'
+      : mode === 'warden-arena'
+        ? 'Reach the checkpoint, route a STUN pulse, and stomp the Warden three times.'
+        : `Relay Lab #${seed} · Offline ROM ready. Press E to swap wires!`,
     map: grid.map((r) => r.join('')),
     objects,
   };
@@ -117,18 +135,20 @@ export function buildOfflineArchitectStage(seed: number): LevelDef {
  */
 export async function composeArchitectStage(
   seed = (Date.now() % 899) + 100,
+  mode: ArchitectMode = 'relay-lab',
 ): Promise<{ level: LevelDef; source: 'live' | 'offline' }> {
   {
     const prompt =
-      `Create one original, fair Signal Observatory challenge for Decodify (seed ${seed}). ` +
+      `Create one original, fair Signal Observatory challenge for Decodify (seed ${seed}, mode ${MODE_DETAILS[mode].title}). ` +
       `Return one LevelDef JSON object only. Use exactly 56 columns and 17 rows, ` +
       `"#" as solid ground, "=" as one-way platforms, and spawn at {"x":2,"y":14}. ` +
       `Ground rows 15-16 except for pits no wider than 5 tiles; bridge.relay modules ` +
       `must cover every wider gap. Place exactly one goal near the far right on safe ground. ` +
       `Available objects: coin, goal, bridge.relay, enemy.sentinel, enemy.warden, ` +
-      `hazard.barrier, item.relay, checkpoint, npc.oracle, npc.ada, npc.keeper, platform.moving. ` +
+      `hazard.barrier, item.relay, checkpoint, npc.oracle, npc.ada, npc.keeper, platform.moving, enemy.parasite. ` +
       `Do not place a lethal hazard at the spawn or goal. Leave a safe route that teaches ` +
-      `TAKEOFF/LAND wire routing and can be completed with the default movement settings.`;
+      `TAKEOFF/LAND wire routing and can be completed with the default movement settings. ` +
+      `Mode rule: ${MODE_DETAILS[mode].rule}`;
 
     const candidate = await withBudget(
       askJson<LevelDef>(prompt, isLevelCandidate, {
@@ -142,11 +162,28 @@ export async function composeArchitectStage(
 
     if (candidate) {
       try {
+        const endX = candidate.map[0].length;
+        const authoredObjects = (candidate.objects ?? []).filter((object) => {
+          if (mode === 'parasite-hunt') return object.type !== 'enemy.parasite';
+          if (mode === 'warden-arena') return object.type !== 'enemy.warden' && object.type !== 'checkpoint';
+          return true;
+        });
         const normalized: LevelDef = {
           ...candidate,
           id: 'ai-architect',
           world: 2,
           theme: 'cyber',
+          name: `${MODE_DETAILS[mode].title} · ${candidate.name}`,
+          hint: mode === 'parasite-hunt'
+            ? 'The Parasite studies repeated jumps. Read its warning, vary your pulse, or STUN it.'
+            : mode === 'warden-arena'
+              ? 'Reach the checkpoint, route a STUN pulse, and stomp the Warden three times.'
+              : candidate.hint,
+          objects: [
+            ...authoredObjects,
+            ...(mode === 'parasite-hunt' ? [{ type: 'enemy.parasite', x: Math.min(45, endX - 4), y: 12 }] : []),
+            ...(mode === 'warden-arena' ? [{ type: 'checkpoint', x: Math.min(42, endX - 8), y: 14 }, { type: 'enemy.warden', x: Math.min(48, endX - 4), y: 14, range: 2 }] : []),
+          ],
         };
         const { level } = verifyAndRepairLevel(normalized);
         registerLevel(level);
@@ -158,7 +195,7 @@ export async function composeArchitectStage(
     }
   }
 
-  const offlineLevel = buildOfflineArchitectStage(seed);
+  const offlineLevel = buildOfflineArchitectStage(seed, mode);
   registerLevel(offlineLevel);
   gameState.setAiStatus('offline', `💾 OFFLINE COMPOSER #${seed}`);
   return { level: offlineLevel, source: 'offline' };

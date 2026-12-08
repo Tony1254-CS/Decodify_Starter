@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { composeArchitectStage } from '@/ai/CircuitDirector';
+import { composeArchitectStage, type ArchitectMode } from '@/ai/CircuitDirector';
 import { GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
@@ -29,6 +29,7 @@ export class LevelSelectScene extends Phaser.Scene {
   private architectBusy = false;
   private compositionToken = 0;
   private compositionStatus?: Phaser.GameObjects.Text;
+  private architectPicker?: Phaser.GameObjects.Container;
 
   constructor() {
     super(SCENES.LEVEL_SELECT);
@@ -40,6 +41,7 @@ export class LevelSelectScene extends Phaser.Scene {
     this.selected = 0;
     this.architectBusy = false;
     this.compositionToken += 1;
+    this.architectPicker = undefined;
 
     const theme = resolveTheme('cyber');
     createBackground(this, theme, GAME.WIDTH);
@@ -92,7 +94,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 28,
-        '← → select   ENTER play   1-6 quick play   G AI Architect   U unlock all   ESC back',
+        '← → select   ENTER play   1-6 quick play   G AI Bonus   U unlock all   ESC back',
         { fontFamily: GAME.MONO, fontSize: '12px', color: '#dbe7ff' },
       )
       .setOrigin(0.5);
@@ -107,19 +109,30 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.select(0);
 
-    this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
-    this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
-    this.input.keyboard?.on('keydown-UP', () => this.move(-3));
-    this.input.keyboard?.on('keydown-DOWN', () => this.move(3));
-    this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
-    this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
-    this.input.keyboard?.on('keydown-G', () => this.startAiArchitect());
+    this.input.keyboard?.on('keydown-LEFT', () => { if (!this.architectPicker) this.move(-1); });
+    this.input.keyboard?.on('keydown-RIGHT', () => { if (!this.architectPicker) this.move(1); });
+    this.input.keyboard?.on('keydown-UP', () => { if (!this.architectPicker) this.move(-3); });
+    this.input.keyboard?.on('keydown-DOWN', () => { if (!this.architectPicker) this.move(3); });
+    this.input.keyboard?.on('keydown-ENTER', () => { if (!this.architectPicker) this.startSelected(); });
+    this.input.keyboard?.on('keydown-SPACE', () => { if (!this.architectPicker) this.startSelected(); });
+    this.input.keyboard?.on('keydown-G', () => this.showArchitectPicker());
     this.input.keyboard?.on('keydown-U', () => {
       save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
       this.scene.restart();
     });
-    this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENES.TITLE));
+    this.input.keyboard?.on('keydown-ESC', () => {
+      if (this.architectPicker) {
+        this.architectPicker.destroy(true);
+        this.architectPicker = undefined;
+      } else this.scene.start(SCENES.TITLE);
+    });
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (this.architectPicker) {
+        const modeIndex = Number(event.key) - 1;
+        const modes: ArchitectMode[] = ['relay-lab', 'parasite-hunt', 'warden-arena'];
+        if (modeIndex >= 0 && modeIndex < modes.length) this.startAiArchitect(modes[modeIndex]!);
+        return;
+      }
       const match = /^Digit([1-9])$/.exec(event.code);
       if (!match) return;
       const index = Number(match[1]) - 1;
@@ -131,6 +144,8 @@ export class LevelSelectScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.compositionToken += 1;
       this.architectBusy = false;
+      this.architectPicker?.destroy(true);
+      this.architectPicker = undefined;
     });
   }
 
@@ -280,7 +295,7 @@ export class LevelSelectScene extends Phaser.Scene {
     if (!card) return;
 
     if (card.isArchitect) {
-      this.startAiArchitect();
+      this.showArchitectPicker();
       return;
     }
 
@@ -293,12 +308,44 @@ export class LevelSelectScene extends Phaser.Scene {
     this.scene.start(SCENES.GAME, { levelId: card.level.id });
   }
 
-  private startAiArchitect(): void {
+  private showArchitectPicker(): void {
+    if (this.architectPicker || this.architectBusy) return;
+    const picker = this.add.container(0, 0).setDepth(90);
+    this.architectPicker = picker;
+    picker.add(this.add.rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, GAME.WIDTH, GAME.HEIGHT, 0x050a12, 0.78).setInteractive());
+    picker.add(this.add.rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, 610, 330, 0x142235, 0.99).setStrokeStyle(3, 0x7ef2d0, 0.8));
+    picker.add(this.add.text(GAME.WIDTH / 2, 142, 'AI BONUS · CHOOSE YOUR CIRCUIT', {
+      fontFamily: GAME.FONT, fontSize: '26px', fontStyle: 'bold', color: '#ffffff',
+    }).setOrigin(0.5));
+    const options: Array<{ mode: ArchitectMode; title: string; desc: string; key: string; color: number }> = [
+      { mode: 'relay-lab', title: 'Relay Lab', desc: 'Route jump and landing pulses across relay bridges.', key: '1', color: 0x245d55 },
+      { mode: 'parasite-hunt', title: 'Signal Parasite', desc: 'It learns repeated moves. Read the warning and bait it.', key: '2', color: 0x74453a },
+      { mode: 'warden-arena', title: 'Warden Arena', desc: 'Checkpoint, three-phase Warden, STUN timing.', key: '3', color: 0x51427a },
+    ];
+    options.forEach((option, index) => {
+      const y = 208 + index * 67;
+      const card = this.add.rectangle(GAME.WIDTH / 2, y, 530, 56, option.color, 0.95).setStrokeStyle(2, 0xffffff, 0.35).setInteractive({ useHandCursor: true });
+      const label = this.add.text(250, y, `${option.key}  ${option.title}\n     ${option.desc}`, {
+        fontFamily: GAME.FONT, fontSize: '14px', color: '#f4f8ff', lineSpacing: 1,
+      }).setOrigin(0, 0.5);
+      picker.add([card, label]);
+      card.on('pointerover', () => card.setStrokeStyle(3, 0xffd166, 0.95));
+      card.on('pointerout', () => card.setStrokeStyle(2, 0xffffff, 0.35));
+      card.on('pointerdown', () => this.startAiArchitect(option.mode));
+    });
+    picker.add(this.add.text(GAME.WIDTH / 2, 422, 'Choose with 1–3  ·  ESC to cancel', {
+      fontFamily: GAME.MONO, fontSize: '13px', color: '#b9c9dd',
+    }).setOrigin(0.5));
+  }
+
+  private startAiArchitect(mode: ArchitectMode): void {
     if (this.architectBusy) return;
+    this.architectPicker?.destroy(true);
+    this.architectPicker = undefined;
     this.architectBusy = true;
     const token = ++this.compositionToken;
-    this.compositionStatus?.setText('COMPOSING SIGNAL CIRCUIT · 2.8 S REQUEST LIMIT');
-    void composeArchitectStage()
+    this.compositionStatus?.setText(`COMPOSING ${mode.toUpperCase().replace('-', ' ')} · 2.8 S REQUEST LIMIT`);
+    void composeArchitectStage(undefined, mode)
       .then(({ level, source }) => {
         if (token !== this.compositionToken || !this.scene.isActive(SCENES.LEVEL_SELECT)) return;
         this.architectBusy = false;

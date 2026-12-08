@@ -95,6 +95,15 @@ describe('Campaign levels, signal routing & AI Circuit Architect', () => {
     }
   });
 
+  it('builds the Parasite Hunt and Warden Arena with supported counterplay', () => {
+    const parasite = buildOfflineArchitectStage(505, 'parasite-hunt');
+    expect(parasite.objects?.some((object) => object.type === 'enemy.parasite')).toBe(true);
+    expect(verifyAndRepairLevel(parasite).level.objects?.some((object) => object.type === 'enemy.parasite')).toBe(true);
+    const warden = buildOfflineArchitectStage(606, 'warden-arena');
+    expect(warden.objects?.some((object) => object.type === 'enemy.warden')).toBe(true);
+    expect(warden.objects?.some((object) => object.type === 'checkpoint')).toBe(true);
+  });
+
   it('composeArchitectStage falls back cleanly offline without an AI server', async () => {
     const result = await composeArchitectStage(404);
     expect(result.source).toBe('offline');

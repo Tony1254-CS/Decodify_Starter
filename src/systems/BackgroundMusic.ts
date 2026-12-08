@@ -23,35 +23,66 @@ class BackgroundMusic {
   private manager?: Phaser.Sound.BaseSoundManager;
   private currentKey?: string;
   private muted = false;
-
-  preload(scene: Phaser.Scene): void {
-    for (const [key, path] of AUDIO_FILES) {
-      if (!scene.cache.audio.exists(key)) scene.load.audio(key, path);
-    }
-  }
+  private requestVersion = 0;
 
   forTheme(theme?: ThemeName | string): string {
     return MUSIC[theme ?? 'meadow'] ?? MUSIC.meadow;
   }
 
+  /** Warm a track in the background without blocking scene boot. */
+  warm(scene: Phaser.Scene, key: string): void {
+    if (scene.cache.audio.exists(key)) return;
+    const asset = AUDIO_FILES.find(([assetKey]) => assetKey === key);
+    if (!asset) return;
+    scene.load.audio(asset[0], asset[1]);
+    if (!scene.load.isLoading()) scene.load.start();
+  }
+
+  private unlockAudio(scene: Phaser.Scene): void {
+    if (!scene.sound.locked) return;
+    const ctx = (scene.sound as { context?: AudioContext }).context;
+    if (ctx && ctx.state === 'suspended') {
+      void ctx.resume().catch(() => undefined);
+    }
+    scene.sound.unlock();
+  }
+
   play(scene: Phaser.Scene, key: string, muted: boolean): void {
+    const version = ++this.requestVersion;
     this.muted = muted;
     this.manager = scene.sound;
     this.manager.mute = muted;
-    if (!scene.cache.audio.exists(key)) return;
+    // Unlock immediately while still inside a user gesture (e.g. Enter on Title).
+    this.unlockAudio(scene);
 
-    if (scene.sound.locked) {
-      const onUnlocked = (): void => {
-        scene.sound.off('unlocked', onUnlocked);
-        if (scene.sys.isActive()) this.startTrack(scene, key);
-      };
-      scene.sound.once('unlocked', onUnlocked);
-      scene.input.once('pointerdown', () => scene.sound.unlock());
-      scene.input.keyboard?.once('keydown', () => scene.sound.unlock());
-      scene.sound.unlock();
+    if (!scene.cache.audio.exists(key)) {
+      const asset = AUDIO_FILES.find(([assetKey]) => assetKey === key);
+      if (!asset) return;
+      scene.load.audio(asset[0], asset[1]);
+      scene.load.once('complete', () => {
+        if (version === this.requestVersion && scene.cache.audio.exists(key)) {
+          this.startWhenUnlocked(scene, key, version);
+        }
+      });
+      if (!scene.load.isLoading()) scene.load.start();
       return;
     }
 
+    this.startWhenUnlocked(scene, key, version);
+  }
+
+  private startWhenUnlocked(scene: Phaser.Scene, key: string, version: number): void {
+    this.unlockAudio(scene);
+    if (scene.sound.locked) {
+      const onUnlocked = (): void => {
+        scene.sound.off('unlocked', onUnlocked);
+        if (version === this.requestVersion) this.startTrack(scene, key);
+      };
+      scene.sound.once('unlocked', onUnlocked);
+      scene.input.once('pointerdown', () => this.unlockAudio(scene));
+      scene.input.keyboard?.once('keydown', () => this.unlockAudio(scene));
+      return;
+    }
     this.startTrack(scene, key);
   }
 
@@ -67,9 +98,13 @@ class BackgroundMusic {
 
     this.track?.stop();
     this.track?.destroy();
-    this.track = scene.sound.add(key, { loop: true, volume: 0.24 });
-    this.track.play();
-    this.currentKey = key;
+    try {
+      this.track = scene.sound.add(key, { loop: true, volume: 0.24 });
+      this.track.play();
+      this.currentKey = key;
+    } catch {
+      // Audio is optional; a decode/device failure must never block gameplay.
+    }
   }
 }
 

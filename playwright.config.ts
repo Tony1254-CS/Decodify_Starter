@@ -12,12 +12,12 @@ export default defineConfig({
   timeout: 45_000,
   fullyParallel: false,
   use: {
-    baseURL: 'http://localhost:4317',
+    baseURL: 'http://127.0.0.1:4317',
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'npm run build && npm run preview -- --port 4317 --strictPort',
-    url: 'http://localhost:4317',
+    command: 'npm run dev -- --host 127.0.0.1 --port 4317 --strictPort --bypass-lock',
+    url: 'http://127.0.0.1:4317',
     timeout: 180_000,
     reuseExistingServer: false,
   },

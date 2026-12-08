@@ -13,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Inverted amber relays turn OFF when BRIDGE is active—use Wire B to cross safely!",
+  "hint": "Wire A crosses standard relays; later inverted amber relays turn OFF on BRIDGE—swap to Wire B (E/Shift)!",
   "map": [
     "................................................................",
     "................................................................",
@@ -25,8 +25,8 @@
     "................................................................",
     "................................................................",
     "................................................................",
-    "................................................................",
-    "................................................................",
+    "..........................#............................#........",
+    "..........................#............................#........",
     "..........................#............................#........",
     "................................................................",
     "................................................................",
@@ -40,8 +40,8 @@
       "y": 14,
       "name": "Ada",
       "lines": [
-        "Inverted relays stay solid until a BRIDGE pulse hits them.",
-        "Swap to Wire B before jumping across inverted spans!"
+        "Standard relays turn ON during BRIDGE, so Wire A crosses the first gap.",
+        "Inverted amber relays later turn OFF on BRIDGE—swap to Wire B (E/Shift) before jumping across them!"
       ]
     },
     {
@@ -133,17 +133,7 @@
       "type": "bridge.relay",
       "x": 16,
       "y": 15,
-      "invert": true
-    },
-    {
-      "type": "bridge.relay",
-      "x": 15,
-      "y": 14
-    },
-    {
-      "type": "bridge.relay",
-      "x": 18,
-      "y": 14
+      "invert": false
     },
     {
       "type": "enemy.sentinel",
@@ -178,16 +168,6 @@
       "invert": false
     },
     {
-      "type": "bridge.relay",
-      "x": 36,
-      "y": 14
-    },
-    {
-      "type": "bridge.relay",
-      "x": 39,
-      "y": 14
-    },
-    {
       "type": "enemy.sentinel",
       "x": 43,
       "y": 14
@@ -202,16 +182,6 @@
       "x": 50,
       "y": 15,
       "invert": true
-    },
-    {
-      "type": "bridge.relay",
-      "x": 49,
-      "y": 14
-    },
-    {
-      "type": "bridge.relay",
-      "x": 52,
-      "y": 14
     },
     {
       "type": "hazard.barrier",

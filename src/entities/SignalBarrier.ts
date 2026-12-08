@@ -24,8 +24,9 @@ export class SignalBarrier extends Phaser.Physics.Arcade.Image {
 
   syncSignal(time: number): void {
     const disarmed = gameState.isStunActive(time);
+    const pulse = 0.875 + 0.125 * Math.sin(time * 0.008);
     this.body.enable = !disarmed;
-    this.setAlpha(disarmed ? 0.2 : 0.95);
+    this.setAlpha(disarmed ? 0.2 : pulse);
     this.setTint(disarmed ? 0x7ef2d0 : 0xff4d6d);
   }
 }

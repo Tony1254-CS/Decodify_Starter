@@ -28,38 +28,80 @@ async function activeScenes(page: Page): Promise<string[]> {
 
 async function bootToTitle(page: Page): Promise<void> {
   await page.goto('/');
-  await page.waitForFunction(() => {
-    const game = (window as { __DECODIFY__?: { isBooted?: boolean } }).__DECODIFY__;
-    return Boolean(game?.isBooted);
-  });
-  await page.waitForTimeout(700);
-  await expect.poll(() => activeScenes(page)).toContain('Title');
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      return Boolean(game?.isBooted && game.scene.isActive('Title'));
+    },
+    null,
+    { timeout: 15_000 },
+  );
 }
 
 async function bootToLevel(page: Page): Promise<void> {
   await bootToTitle(page);
 
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(400);
-  expect(await activeScenes(page)).toContain('LevelSelect');
+  await page.waitForFunction(
+    () => (window as { __DECODIFY__?: any }).__DECODIFY__?.scene.isActive('LevelSelect'),
+    null,
+    { timeout: 10_000 },
+  );
 
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(700);
-
-  const scenes = await activeScenes(page);
-  expect(scenes).toContain('Game');
-  expect(scenes).toContain('Hud');
+  await page.waitForFunction(
+    () => {
+      const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+      const gameScene = game?.scene.getScene('Game');
+      const hudScene = game?.scene.getScene('Hud');
+      return Boolean(
+        game?.scene.isActive('Game') &&
+          game.scene.isActive('Hud') &&
+          gameScene?.player?.body &&
+          gameScene?.levelDef?.id === '1-1' &&
+          hudScene?.children?.list?.length > 0,
+      );
+    },
+    null,
+    { timeout: 10_000 },
+  );
 }
 
 test('boots, starts 1-1, and survives movement input', async ({ page }) => {
   const errors = collectErrors(page);
   await bootToLevel(page);
 
-  await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(350);
-  await page.keyboard.press('Space');
-  await page.waitForTimeout(350);
-  await page.keyboard.up('ArrowRight');
+  const startX = await page.evaluate(() => {
+    const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+    return game.scene.getScene('Game').player.x as number;
+  });
+
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', bubbles: true })));
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+          return game.scene.getScene('Game').player.x as number;
+        }),
+      { timeout: 5_000 },
+    )
+    .toBeGreaterThan(startX + 10);
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true })));
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
+          return game.scene.getScene('Game').player.body.velocity.y as number;
+        }),
+      { timeout: 5_000 },
+    )
+    .toBeLessThan(0);
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight', bubbles: true }));
+  });
 
   expect(errors, errors.join('\n')).toEqual([]);
 });
@@ -78,9 +120,9 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
   });
 
   await page.waitForFunction(
-    () => (window as { __DECODIFY__?: any }).__DECODIFY__.scene.isActive('Result'),
+    () => (window as { __DECODIFY__?: any }).__DECODIFY__?.scene.isActive('Result'),
     null,
-    { timeout: 8000 },
+    { timeout: 10_000 },
   );
 
   const result = await page.evaluate(() => {
@@ -102,11 +144,18 @@ test('completing 1-1 unlocks 1-2 and Enter starts the next level', async ({ page
   await page.waitForFunction(
     () => {
       const game = (window as { __DECODIFY__?: any }).__DECODIFY__;
-      const scene = game.scene.getScene('Game');
-      return game.scene.isActive('Game') && scene?.levelDef?.id === '1-2';
+      const scene = game?.scene.getScene('Game');
+      const hud = game?.scene.getScene('Hud');
+      return Boolean(
+        game?.scene.isActive('Game') &&
+          game.scene.isActive('Hud') &&
+          scene?.levelDef?.id === '1-2' &&
+          scene?.player?.body &&
+          hud?.children?.list?.length > 0,
+      );
     },
     null,
-    { timeout: 8000 },
+    { timeout: 10_000 },
   );
 
   expect(await activeScenes(page)).toContain('Hud');

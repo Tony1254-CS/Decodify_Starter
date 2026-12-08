@@ -12,6 +12,7 @@ import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import { Sentinel } from '@/entities/enemies/Sentinel';
 import { RelayWarden } from '@/entities/enemies/RelayWarden';
+import { SignalParasite } from '@/entities/enemies/SignalParasite';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
@@ -133,6 +134,8 @@ export class GameScene extends Phaser.Scene {
     this.player.onSwapRequested = () => {
       const mode = gameState.swapWiring();
       sound.playSwap();
+      this.player.setTint(mode === 'A' ? 0xd8fff4 : 0xffe5a8);
+      this.pulseRing(this.player.x, this.player.y, mode === 'A' ? 0x7ef2d0 : 0xffd166, 34);
       this.floatText(
         this.player.x,
         this.player.y - 28,
@@ -142,9 +145,21 @@ export class GameScene extends Phaser.Scene {
     };
 
     this.player.onSignalEvent = (source, time) => {
-      const target = gameState.fireSignal(source, time, this.player.x, this.player.y);
+      const parasite = this.groups.enemies.getChildren().find((enemy) => enemy instanceof SignalParasite) as SignalParasite | undefined;
+      const intercepted = parasite?.handleSignal(source, this.player.x, this.player.y, time) ?? false;
+      const target = gameState.fireSignal(source, time, this.player.x, this.player.y, intercepted);
+      if (intercepted) {
+        sound.playSwap();
+        this.pulseRing(this.player.x, this.player.y, 0xff6b8b, 64);
+        this.floatText(this.player.x, this.player.y - 32, 'SIGNAL STOLEN · VARY YOUR MOVE', '#ff8ba5');
+        this.burst(this.player.x, this.player.y, 0xff6b8b, 7);
+        return;
+      }
       sound.playSignal(source, target);
-      this.burst(this.player.x, this.player.y + 10, target === 'bridge' ? 0x7ef2d0 : 0xff7a9c, 5);
+      const color = target === 'bridge' ? 0x7ef2d0 : 0xff7a9c;
+      this.pulseRing(this.player.x, this.player.y + 8, color, target === 'bridge' ? 76 : 96);
+      if (target === 'stun') this.cameras.main.shake(45, 0.0022);
+      this.burst(this.player.x, this.player.y + 10, color, 6);
     };
 
     this.setupCamera();
@@ -198,6 +213,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.player.update(now, delta);
+    this.player.x = Phaser.Math.Clamp(this.player.x, 12, this.level.widthPx - 12);
     this.carryRiders();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
@@ -278,13 +294,18 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
       if (!this.finished) {
-        gameState.clearCheckpoint();
+        if (gameState.lives <= 0) gameState.startRun(this.levelDef.id);
+        else gameState.clearCheckpoint();
         this.scene.restart({ levelId: this.levelDef.id });
       }
     });
     this.input.keyboard?.on('keydown-M', () => {
       const muted = sound.toggleMute();
-      bus.emit('toast', { text: muted ? '🔇 Audio Muted (M)' : '🔊 Audio Active (M)' });
+      bus.emit('toast', {
+        text: muted
+          ? 'Music and sound effects muted · M to restore'
+          : 'Music and sound effects on',
+      });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -338,7 +359,10 @@ export class GameScene extends Phaser.Scene {
         gameState.addScore(100);
         const health = enemy instanceof RelayWarden ? enemy.remainingHealth : 0;
         this.floatText(enemy.x, enemy.y - 24, `ARMOR DOWN · ${health}/3`, '#7ef2d0');
+        this.pulseRing(enemy.x, enemy.y, 0xffbd66, 84);
         this.burst(enemy.x, enemy.y, 0xffbd66, 12);
+        this.cameras.main.shake(120, 0.007);
+        return;
       } else {
         gameState.addScore(enemy.points);
         gameState.markRewardCollected(String(enemy.getData('rewardId') ?? ''));
@@ -351,6 +375,7 @@ export class GameScene extends Phaser.Scene {
 
     if (!player.hurt(enemy.x, this.time.now)) return;
     sound.playHurt();
+    this.cameras.main.shake(90, 0.005);
     this.burst(player.x, player.y, 0xff6b6b, 5);
     if (!gameState.loseLife()) this.gameOver();
   }
@@ -426,7 +451,7 @@ export class GameScene extends Phaser.Scene {
     const result: RunResult = {
       outcome,
       levelId: this.levelDef.id,
-      coins: gameState.coins,
+      coins: outcome === 'complete' ? gameState.levelCoins : gameState.coins,
       score: gameState.score,
       lives: outcome === 'gameover' ? 0 : gameState.lives,
     };
@@ -495,6 +520,18 @@ export class GameScene extends Phaser.Scene {
       duration: 680,
       ease: 'Cubic.easeOut',
       onComplete: () => txt.destroy(),
+    });
+  }
+
+  private pulseRing(x: number, y: number, color: number, maxRadius: number): void {
+    const ring = this.add.circle(x, y, 8, color, 0).setStrokeStyle(2.5, color, 0.9).setDepth(DEPTH.effects);
+    this.tweens.add({
+      targets: ring,
+      scale: maxRadius / 8,
+      alpha: 0,
+      duration: 240,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
     });
   }
 

@@ -12,7 +12,7 @@
 2. Press **`U`** on Level Select to unlock all 5 campaign stages immediately.
 3. Jump into **`1-1`** to feel **Wire A** (`Jump → BRIDGE`, `Land → STUN`), then press **`E` / `Shift`** to flip to **Wire B** (`Jump → STUN`, `Land → BRIDGE`).
 4. Press **`U`** -> **`5`** to jump straight into **`2-2` (The Observatory Beacon)** and fight the three-phase **Relay Warden** boss.
-5. Press **`G`** (or select the 6th card) to open the **AI Circuit Architect** mode picker (`1` Relay Lab, `2` Signal Parasite, `3` Warden Arena)—instantly demonstrating deterministic offline stage generation on static hosting or live LLM composition with a local gateway.
+5. Press **`G`** (or select the 6th card) to open the **AI Circuit Architect** mode picker (`1` Relay Lab, `2` Signal Parasite, `3` Warden Arena). With Groq configured locally, the Vite proxy sends a real model request; without a gateway, the game uses the deterministic offline composer.
 
 ---
 
@@ -36,12 +36,12 @@
 | :--- | :--- | :--- | :--- |
 | **`1-1`** | Signal Calibration | `meadow` | Introduces `RelayBridge` chasms, `RelayCapacitor` boosts, `Checkpoint` beacons, and shielded `Sentinel` drones. |
 | **`1-2`** | Cross-Wired | `dusk` | Teaches mid-run `E` / `Shift` wire swapping across moving platforms and wide chasms. |
-| **`1-3`** | Relay Cascade | `cyber` | Combines `STUN`-disarmed `SignalBarrier` laser gates with `S` / `↓` drop-through and fast-fall routes. |
+| **`1-3`** | Relay Cascade | `cyber` | Full-height `#`-sealed `SignalBarrier` laser gates requiring `STUN` disarming alongside `S` / `↓` drop-through and fast-fall routes. |
 
 ### World 2 · Beacon Core
 | Stage | Name | Theme | Focus & Mechanics |
 | :--- | :--- | :--- | :--- |
-| **`2-1`** | Sentinel Foundry | `cave` | Mixes normal cyan and inverted amber relays alongside `SignalBarrier` lanes and a hovering `SignalDrone`. |
+| **`2-1`** | Sentinel Foundry | `cave` | Mixes normal cyan and inverted amber relays alongside sealed `SignalBarrier` lanes and a hovering `SignalDrone`. |
 | **`2-2`** | The Observatory Beacon | `void` | Finale combining capacitor chains, laser gates, and the three-phase **`RelayWarden`** guarding the sealed Beacon. |
 
 ### AI Bonus Track
@@ -90,13 +90,14 @@
 1. **Client & Timeout Budget (`src/ai/client.ts`, `src/ai/CircuitDirector.ts`):**
    - `askJson` and `askLines` support per-request `AbortController` timeouts (`2,800 ms`) wrapped in a `3,000 ms` promise budget so gameplay and scene transitions never hang.
    - `enhanceObservatoryNpc()` attaches an `attemptToken` and checks `npc.active && scene.scene.isActive()` so late replies from an earlier attempt or exited level are safely discarded.
-2. **Server-Side Dev Proxy (`vite.config.ts`, `.env.example`):**
-   - `npm run dev` proxies `/llm/v1` to `FREELLMAPI_URL` (default `http://localhost:3001`) or directly to Groq when `GROQ_API_KEY` is placed in an untracked `.env.local` (injected server-side—never stored in `VITE_*` browser bundles or `src/`).
-   - If no gateway is running during `npm run dev`, the proxy's error handler returns HTTP `200` with `{ choices: [], error: { code: 'gateway_offline' } }` (`X-Decodify-AI: offline`) instead of stalling or crashing.
+2. **Server-Side Dev & Preview Proxy (`vite.config.ts`, `.env.example`):**
+   - `npm run dev` and `npm run preview` proxy `/llm/v1` to `FREELLMAPI_URL` (default `http://localhost:3001`) or directly to Groq when `GROQ_API_KEY` is placed in ignored `.env.local` (injected server-side—never stored in browser bundles or source).
+   - Set `VITE_AI_BASE_URL=/llm/v1` and a supported `VITE_AI_MODEL` such as `llama-3.1-8b-instant`. Check [Groq's current model list](https://console.groq.com/docs/models) before changing models.
+   - If no gateway is running locally, the proxy's error handler returns HTTP `200` with `{ choices: [], error: { code: 'gateway_offline' } }` (`X-Decodify-AI: offline`) instead of stalling or throwing browser errors.
 3. **Geometry Validation & Reachability Repair (`src/utils/verifyReachability.ts`):**
-   - Every AI-generated stage is bounded (`40–64` cols, `15–17` rows, `<=80` objects), stripped of unknown entity types, validated via `validateLevel()`, checked with a 120Hz sampled jump-arc BFS (`hasReachableGoal`), auto-bridged across wide gaps, and repaired with a safe lower lane if blocked.
+   - Every AI-generated stage is bounded (`40–64` cols, `15–17` rows, `<=80` objects), stripped of unknown entity types, validated via `validateLevel()`, checked with a 120Hz sampled jump-arc BFS (`hasReachableGoal` with running-jump arcs), auto-bridged across wide gaps, and repaired with a safe lower lane if blocked.
 4. **Offline / Static Hosting Behavior:**
-   - On static hosts (such as [decodify-starter-blush.vercel.app](https://decodify-starter-blush.vercel.app/)) or when no local gateway is running, **AI Circuit Architect** immediately falls back to `buildOfflineArchitectStage(seed)` (`AI · OFFLINE`) and authored NPC lines remain active with zero softlocks.
+   - On static deployments without a server-side `/llm/v1` gateway (such as the Vercel build), `src/ai/client.ts` skips model calls entirely (zero `404` console errors), **AI Circuit Architect** uses `buildOfflineArchitectStage(seed, mode)` (`AI · OFFLINE`), and authored NPC lines remain active. Local Vite preview can use the configured Groq proxy.
 
 ---
 
@@ -115,6 +116,7 @@ Requires **Node.js 22.12+ LTS** (`node -v`). On Windows PowerShell, use `npm.cmd
 
 ```bash
 npm install
+npx playwright install chromium  # one-time browser setup for E2E
 npm run dev        # Start Vite dev server (http://localhost:5173) + /llm proxy
 npm run check      # Full gate: identity check + secret scan + validate + typecheck + vitest + build
 npm run validate   # Validate all campaign level JSONs

@@ -29,6 +29,28 @@ export class Checkpoint extends Phaser.Physics.Arcade.Image {
     this.setTint(0x7ef2d0);
     gameState.setCheckpoint(levelId, this.x, this.y - 16);
     bus.emit('toast', { text: '✓ RESTORE BEACON LOCKED' });
+
+    const label = this.scene.add
+      .text(this.x, this.y - GAME.TILE_SIZE - 6, 'BEACON LOCKED', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#7ef2d0',
+        stroke: '#0b132b',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.effects);
+
+    this.scene.tweens.add({
+      targets: label,
+      y: label.y - 22,
+      alpha: 0,
+      duration: 900,
+      ease: 'Cubic.Out',
+      onComplete: () => label.destroy(),
+    });
+
     return true;
   }
 }

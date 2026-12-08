@@ -7,7 +7,6 @@ import type { Theme, ThemeName } from '@/types';
  * Add a theme here and it is instantly usable in any level JSON.
  */
 export const THEMES: Record<ThemeName, Theme> = {
-  // TODO(workshop): add your own theme here (challenge 7).
   meadow: {
     sky: 0x7dc4e8,
     hillFar: 0x9fd39a,

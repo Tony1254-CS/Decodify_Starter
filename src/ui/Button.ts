@@ -37,6 +37,12 @@ export class Button extends Phaser.GameObjects.Container {
       })
       .setOrigin(0.5);
 
+    const maxLabelWidth = width - 28;
+    if (this.labelText.width > maxLabelWidth) {
+      const fittedSize = Math.max(14, (18 * maxLabelWidth) / this.labelText.width);
+      this.labelText.setFontSize(fittedSize);
+    }
+
     this.add([this.bg, this.labelText]);
     this.setSize(width, height);
     this.setInteractive({ useHandCursor: true });

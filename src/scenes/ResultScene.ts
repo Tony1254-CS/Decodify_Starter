@@ -29,14 +29,19 @@ export class ResultScene extends Phaser.Scene {
       .setDepth(DEPTH.background);
 
     this.add
-      .text(GAME.WIDTH / 2, 118, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
-        fontFamily: GAME.FONT,
-        fontSize: '54px',
-        fontStyle: 'bold',
-        color: complete ? '#b7f0c8' : '#ffb4b4',
-        stroke: '#0b1220',
-        strokeThickness: 8,
-      })
+      .text(
+        GAME.WIDTH / 2,
+        118,
+        complete ? (next ? 'LEVEL COMPLETE' : 'OBSERVATORY RESTORED') : 'GAME OVER',
+        {
+          fontFamily: GAME.FONT,
+          fontSize: complete && !next ? '44px' : '54px',
+          fontStyle: 'bold',
+          color: complete ? '#b7f0c8' : '#ffb4b4',
+          stroke: '#0b1220',
+          strokeThickness: 8,
+        },
+      )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
@@ -93,15 +98,23 @@ export class ResultScene extends Phaser.Scene {
     if (complete && next) {
       new Button(this, GAME.WIDTH / 2, 392, `Next: ${next.name}`, {
         primary: true,
+        width: 340,
         onClick: () => this.startNext(next.id),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
+      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', {
+        width: 340,
+        onClick: () => this.retry(),
+      });
     } else {
       new Button(this, GAME.WIDTH / 2, 392, complete ? 'Back to level select' : 'Try again', {
-        primary: !complete,
+        primary: true,
+        width: 340,
         onClick: () => (complete ? this.toSelect() : this.retry()),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Level select', { onClick: () => this.toSelect() });
+      new Button(this, GAME.WIDTH / 2, 452, complete ? 'Replay stage' : 'Level select', {
+        width: 340,
+        onClick: () => (complete ? this.retry() : this.toSelect()),
+      });
     }
 
     this.add

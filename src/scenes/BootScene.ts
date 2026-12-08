@@ -41,7 +41,6 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
-    backgroundMusic.preload(this);
     // Ready-made examples live in public/assets/demo-*.png. Uncomment to try
     // them before drawing your own (see docs/CHARACTERS.md).
     // this.load.spritesheet('demo-hero', 'assets/demo-hero.png', {
@@ -85,8 +84,9 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const theme = resolveTheme('meadow');
+    const theme = resolveTheme('cyber');
     createBackground(this, theme, GAME.WIDTH);
+    backgroundMusic.warm(this, backgroundMusic.forTheme('menu'));
 
     const centerX = GAME.WIDTH / 2;
 
@@ -154,6 +154,10 @@ export class TitleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
     this.input.keyboard?.on('keydown-SPACE', () => this.play());
     this.input.once('pointerdown', () => this.play());
+    this.input.keyboard?.on('keydown-M', () => {
+      const muted = sound.toggleMute();
+      this.footer.setText(muted ? 'Audio Muted (M to restore)' : 'Audio Enabled (M to mute)').setColor('#7ef2d0');
+    });
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
   }
 

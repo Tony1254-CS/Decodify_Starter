@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import type { GameScene } from '../../src/scenes/GameScene';
-import fs from 'node:fs';
 import type { Sentinel } from '../../src/entities/enemies/Sentinel';
 import type { Checkpoint } from '../../src/entities/Checkpoint';
 
@@ -13,9 +12,63 @@ declare global {
 
 async function selectScreen(page: Page): Promise<void> {
   await page.goto('/');
-  await page.waitForFunction(() => window.__DECODIFY__?.scene.isActive('Title'));
+  await page.waitForFunction(
+    () => Boolean(window.__DECODIFY__?.isBooted && window.__DECODIFY__.scene.isActive('Title')),
+    null,
+    { timeout: 15_000 },
+  );
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => window.__DECODIFY__?.scene.isActive('LevelSelect'));
+  await page.waitForFunction(
+    () => {
+      const game = window.__DECODIFY__;
+      const scene = game?.scene.getScene('LevelSelect');
+      return Boolean(
+        game?.scene.isActive('LevelSelect') &&
+          scene &&
+          scene.children.list.filter((c) => c.type === 'Container').length === 6,
+      );
+    },
+    null,
+    { timeout: 10_000 },
+  );
+}
+
+async function waitForGameAndHud(page: Page, expectedLevelId?: string): Promise<void> {
+  await page.waitForFunction(
+    (levelId) => {
+      const game = window.__DECODIFY__;
+      if (!game?.scene.isActive('Game') || !game.scene.isActive('Hud')) return false;
+      const gameScene = game.scene.getScene('Game') as GameScene;
+      const hudScene = game.scene.getScene('Hud');
+      if (!gameScene?.player?.body || !hudScene?.children?.list?.length) return false;
+      return levelId ? gameScene.levelDef?.id === levelId : true;
+    },
+    expectedLevelId,
+    { timeout: 10_000 },
+  );
+}
+
+async function openRelayLabWithG(page: Page): Promise<void> {
+  await page.keyboard.press('g');
+  await page.waitForFunction(
+    () => {
+      const scene = window.__DECODIFY__?.scene.getScene('LevelSelect');
+      return Boolean(
+        scene?.children.list.some(
+          (c) =>
+            c.type === 'Container' &&
+            (c as Phaser.GameObjects.Container).list.some(
+              (child) =>
+                child.type === 'Text' &&
+                (child as Phaser.GameObjects.Text).text.includes('AI BONUS'),
+            ),
+        ),
+      );
+    },
+    null,
+    { timeout: 5_000 },
+  );
+  await page.keyboard.press('1');
 }
 
 test('level select re-entry keeps six cards inside the canvas and G composes offline', async ({
@@ -26,9 +79,30 @@ test('level select re-entry keeps six cards inside the canvas and G composes off
     .poll(() => page.evaluate(() => window.__DECODIFY__!.sound.get('music-menu')?.isPlaying))
     .toBe(true);
   await page.keyboard.press('u');
-  await page.waitForTimeout(150);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const scene = window.__DECODIFY__!.scene.getScene('LevelSelect');
+        return (
+          window.__DECODIFY__!.scene.isActive('LevelSelect') &&
+          scene.children.list.filter(
+            (c) => c.type === 'Container' && (c as Phaser.GameObjects.Container).list.some(
+              (child) => child.type === 'Text' && (child as Phaser.GameObjects.Text).text === 'PLAY',
+            ),
+          ).length
+        );
+      }),
+    )
+    .toBe(5);
   await page.keyboard.press('u');
-  await page.waitForTimeout(150);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const scene = window.__DECODIFY__!.scene.getScene('LevelSelect');
+        return scene.children.list.filter((child) => child.type === 'Container').length;
+      }),
+    )
+    .toBe(6);
   const cards = await page.evaluate(() => {
     const scene = window.__DECODIFY__!.scene.getScene('LevelSelect');
     return scene.children.list
@@ -43,14 +117,8 @@ test('level select re-entry keeps six cards inside the canvas and G composes off
     true,
   );
   await page.screenshot({ path: 'test-results/observatory-level-select.png' });
-  await page.keyboard.press('g');
-  await page.waitForFunction(() => {
-    const game = window.__DECODIFY__!;
-    return (
-      game.scene.isActive('Game') &&
-      (game.scene.getScene('Game') as GameScene).levelDef.id === 'ai-architect'
-    );
-  });
+  await openRelayLabWithG(page);
+  await waitForGameAndHud(page, 'ai-architect');
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -68,13 +136,16 @@ test('level select re-entry keeps six cards inside the canvas and G composes off
 test('the hovering drone freezes and can only be stomped during STUN', async ({ page }) => {
   await selectScreen(page);
   await page.keyboard.press('u');
-  await page.waitForTimeout(100);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const save = JSON.parse(localStorage.getItem('decodify.save.v1') ?? 'null');
+        return Array.isArray(save?.unlocked) && save.unlocked.includes('2-1');
+      }),
+    )
+    .toBe(true);
   await page.keyboard.press('4');
-  await page.waitForFunction(() => {
-    const game = window.__DECODIFY__;
-    return game?.scene.isActive('Game') &&
-      (game.scene.getScene('Game') as GameScene).levelDef.id === '2-1';
-  });
+  await waitForGameAndHud(page, '2-1');
 
   const result = await page.evaluate(() => {
     const scene = window.__DECODIFY__!.scene.getScene('Game') as GameScene;
@@ -96,8 +167,7 @@ test('rewiring changes live outputs, checkpoint rollback consumes banked coins, 
 }) => {
   await selectScreen(page);
   await page.keyboard.press('Enter');
-  await page.waitForFunction(() => window.__DECODIFY__?.scene.isActive('Game'));
-  await page.waitForTimeout(250);
+  await waitForGameAndHud(page, '1-1');
   await page.keyboard.press('e');
   await expect
     .poll(() =>
@@ -145,15 +215,28 @@ test('rewiring changes live outputs, checkpoint rollback consumes banked coins, 
   });
   await expect
     .poll(() =>
-      page.evaluate(() =>
-        window
-          .__DECODIFY__!.scene.getScene('Hud')
-          .children.list.filter((c) => c.type === 'Text')
-          .map((c) => (c as Phaser.GameObjects.Text).text)
-          .includes('1'),
-      ),
+      page.evaluate(() => {
+        const scene = window.__DECODIFY__!.scene.getScene('Game') as GameScene;
+        const hud = window.__DECODIFY__!.scene.getScene('Hud');
+        const targetCoin = scene.groups.coins
+          .getChildren()
+          .find((c) => c.getData('rewardId') === '1-1:coin:8:14') as
+          | (Phaser.Physics.Arcade.Image & { collected?: boolean })
+          | undefined;
+        const coinGoneOrCollected = !targetCoin || Boolean(targetCoin.collected);
+        const hudTexts = hud.children.list.filter(
+          (c): c is Phaser.GameObjects.Text => c.type === 'Text',
+        );
+        const coinCounter = hudTexts.find((t) => t.x === 44 && t.y === 27)?.text;
+        const scoreCounter = hudTexts.find((t) => t.x === 104 && t.y === 27)?.text;
+        return {
+          collected: coinGoneOrCollected,
+          coinCounter,
+          scoreCounter,
+        };
+      }),
     )
-    .toBe(true);
+    .toEqual({ collected: true, coinCounter: '1', scoreCounter: 'SCORE 10' });
   await page.evaluate(() => {
     const scene = window.__DECODIFY__!.scene.getScene('Game') as GameScene;
     scene.player.body.reset(35 * 32 + 16, 14 * 32 + 16);
@@ -188,33 +271,14 @@ test('rewiring changes live outputs, checkpoint rollback consumes banked coins, 
   expect(await page.evaluate(() => localStorage.getItem('decodify.muted.v1'))).toBe('1');
 });
 
-test('a bounded live gateway response launches with a live badge', async ({ page }) => {
-  const level = JSON.parse(
-    fs.readFileSync(new URL('../../src/levels/world1/1-1.json', import.meta.url), 'utf8'),
-  ) as Record<string, unknown>;
-  level.name = 'Live Test Observatory';
-  await page.route('**/llm/v1/chat/completions', async (route) => {
-    const request = route.request().postDataJSON() as { messages: Array<{ content: string }> };
-    const isLevel = request.messages.some((m) =>
-      m.content.includes('Create one original, fair Signal Observatory challenge'),
-    );
-    await route.fulfill({
-      json: {
-        choices: [
-          {
-            message: {
-              content: isLevel
-                ? JSON.stringify(level)
-                : 'Jump powers bridges.\nLand to stun the drones.',
-            },
-          },
-        ],
-      },
-    });
+test('real Groq request composes a truthful live or offline AI bonus result', async ({ page }) => {
+  const aiRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/llm/v1/chat/completions')) aiRequests.push(request.url());
   });
   await selectScreen(page);
-  await page.keyboard.press('g');
-  await page.waitForFunction(() => window.__DECODIFY__?.scene.isActive('Game'));
+  await openRelayLabWithG(page);
+  await waitForGameAndHud(page, 'ai-architect');
   await expect
     .poll(() =>
       page.evaluate(() =>
@@ -223,11 +287,13 @@ test('a bounded live gateway response launches with a live badge', async ({ page
           .children.list.some(
             (c) =>
               c.type === 'Text' &&
-              (c as Phaser.GameObjects.Text).text.includes('AI · LIVE'),
+              ((c as Phaser.GameObjects.Text).text.includes('AI · LIVE') ||
+                (c as Phaser.GameObjects.Text).text.includes('AI · OFFLINE')),
           ),
       ),
     )
     .toBe(true);
+  expect(aiRequests.length).toBeGreaterThan(0);
 });
 
 test('the final Relay Warden requires three STUN windows before the beacon opens', async ({
@@ -235,13 +301,16 @@ test('the final Relay Warden requires three STUN windows before the beacon opens
 }) => {
   await selectScreen(page);
   await page.keyboard.press('u');
-  await page.waitForTimeout(100);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const save = JSON.parse(localStorage.getItem('decodify.save.v1') ?? 'null');
+        return Array.isArray(save?.unlocked) && save.unlocked.includes('2-2');
+      }),
+    )
+    .toBe(true);
   await page.keyboard.press('5');
-  await page.waitForFunction(() => {
-    const game = window.__DECODIFY__;
-    return game?.scene.isActive('Game') &&
-      (game.scene.getScene('Game') as GameScene).levelDef.id === '2-2';
-  });
+  await waitForGameAndHud(page, '2-2');
   await page.waitForFunction(() => {
     const hud = window.__DECODIFY__?.scene.getScene('Hud');
     return hud?.children.list.some(

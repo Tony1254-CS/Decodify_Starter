@@ -13,6 +13,7 @@ const ALLOWED_OBJECTS = new Set([
   'enemy.sentinel',
   'enemy.warden',
   'enemy.drone',
+  'enemy.parasite',
   'enemy.walker',
   'hazard.barrier',
   'item.relay',
@@ -42,10 +43,11 @@ export function hasReachableGoal(level: LevelDef): boolean {
         surfaces.push({ x: (x + 0.5) * tile, y: y * tile });
       }
     }
-  // Normal bridges can be energized afresh by takeoff. Inverted bridges are
-  // deliberately excluded: a jump can turn those off beneath the player.
+  // A normal relay is solid during BRIDGE; an inverted relay is solid outside
+  // that pulse. Treat either as a possible landing surface because the player
+  // controls pulse timing/wires (and a capacitor can fire both outputs).
   for (const bridge of level.objects ?? [])
-    if (bridge.type === 'bridge.relay' && !bridge.invert) {
+    if (bridge.type === 'bridge.relay') {
       for (const offset of [-1, 0, 1])
         surfaces.push({ x: (bridge.x + 0.5 + offset) * tile, y: (bridge.y + 0.5) * tile - 9 });
     }
@@ -110,28 +112,31 @@ export function hasReachableGoal(level: LevelDef): boolean {
     )
       continue;
     for (const direction of [-1, 0, 1]) {
-      let x = p.x,
-        feet = p.y,
-        velocity = -TUNING.jumpVelocity,
-        vx = 0;
-      const dt = 1 / 120;
-      for (let frame = 0; frame < 140; frame++) {
-        vx = direction * Math.min(TUNING.maxRun, Math.abs(vx) + TUNING.airAccel * dt);
-        x += vx * dt;
-        const prevFeet = feet;
-        velocity = Math.min(TUNING.maxFall, velocity + TUNING.gravity * dt);
-        feet += velocity * dt;
-        if (velocity > 0) {
-          const landed = surfaces.findIndex(
-            (q) => Math.abs(q.x - x) < tile * 0.5 && prevFeet <= q.y && feet >= q.y,
-          );
-          if (landed >= 0) {
-            if (!blocked(x, surfaces[landed].y)) enqueue(landed);
-            break;
+      const startSpeeds = direction === 0 ? [0] : [0, direction * TUNING.maxRun];
+      for (const initialVx of startSpeeds) {
+        let x = p.x,
+          feet = p.y,
+          velocity = -TUNING.jumpVelocity,
+          vx = initialVx;
+        const dt = 1 / 120;
+        for (let frame = 0; frame < 140; frame++) {
+          vx = direction * Math.min(TUNING.maxRun, Math.abs(vx) + TUNING.airAccel * dt);
+          x += vx * dt;
+          const prevFeet = feet;
+          velocity = Math.min(TUNING.maxFall, velocity + TUNING.gravity * dt);
+          feet += velocity * dt;
+          if (velocity > 0) {
+            const landed = surfaces.findIndex(
+              (q) => Math.abs(q.x - x) < tile * 0.5 && prevFeet <= q.y && feet >= q.y,
+            );
+            if (landed >= 0) {
+              if (!blocked(x, surfaces[landed].y)) enqueue(landed);
+              break;
+            }
           }
+          if (blocked(x, feet)) break;
+          if (feet > height * tile) break;
         }
-        if (blocked(x, feet)) break;
-        if (feet > height * tile) break;
       }
     }
   }
@@ -192,15 +197,23 @@ export function verifyAndRepairLevel(raw: LevelDef): {
     const begin = x;
     while (x < width && rows[floor][x] !== '#') x++;
     if (x - begin <= 4) continue;
-    for (let mid = begin + 1; mid < x; mid += 3) {
-      const center = Math.min(mid, width - 2);
-      const existing = level.objects.some(
-        (o) =>
-          o.type === 'bridge.relay' && !o.invert && Math.abs(o.x - center) < 1 && o.y === floor - 1,
-      );
-      if (!existing) level.objects.push({ type: 'bridge.relay', x: center, y: floor - 1 });
+    const relaysInGap = level.objects.filter(
+      (o) => o.type === 'bridge.relay' && o.x >= begin - 1 && o.x < x + 1 && o.y >= floor - 1 && o.y <= floor,
+    ).sort((a, b) => a.x - b.x);
+    let coveredTo = begin;
+    for (const relay of relaysInGap) {
+      const left = relay.x - 1.5;
+      if (left > coveredTo + 1.75) break;
+      coveredTo = Math.max(coveredTo, relay.x + 1.5);
     }
-    notes.push(`Bridged wide floor gap at columns ${begin}-${x - 1}.`);
+    if (coveredTo < x - 1.75) {
+      for (let mid = begin + 1; mid < x; mid += 3) {
+        const center = Math.min(mid, width - 2);
+        const alreadyCovered = relaysInGap.some((relay) => Math.abs(relay.x - center) <= 3);
+        if (!alreadyCovered) level.objects.push({ type: 'bridge.relay', x: center, y: floor - 1 });
+      }
+      notes.push(`Bridged wide floor gap at columns ${begin}-${x - 1}.`);
+    }
   }
   const authoredGoal = level.objects.find((o) => o.type === 'goal');
   const gx = Math.max(1, Math.min(width - 2, Math.floor(authoredGoal?.x ?? width - 3)));

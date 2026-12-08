@@ -109,11 +109,16 @@ class GameState {
     return this.wiring;
   }
 
-  fireSignal(source: SignalSource, nowMs: number, x = 0, y = 0): SignalTarget {
+  fireSignal(source: SignalSource, nowMs: number, x = 0, y = 0, intercepted = false): SignalTarget {
     if (source === 'takeoff') this.takeoffsInLevel += 1;
     else this.landingsInLevel += 1;
 
     const target = source === 'takeoff' ? this.takeoffTarget : this.landTarget;
+    if (intercepted) {
+      bus.emit('signal:fired', { source, target, x, y });
+      return target;
+    }
+
     if (target === 'bridge') {
       const durationMs = TUNING.bridgeDurationMs;
       this.bridgeActiveUntil = Math.max(this.bridgeActiveUntil, nowMs + durationMs);

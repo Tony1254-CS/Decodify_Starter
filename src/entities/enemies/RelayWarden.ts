@@ -45,7 +45,7 @@ export class RelayWarden extends Enemy {
     if (!gameState.isStunActive(time)) return 'blocked';
 
     this.hp -= 1;
-    this.invulnerableUntil = time + 520;
+    this.invulnerableUntil = time + 320;
     this.setVelocityX(0);
     this.drawHealthBar();
     if (this.hp === 0) {
@@ -57,6 +57,11 @@ export class RelayWarden extends Enemy {
 
   protected tick(_time: number, _delta: number): void {
     const time = (this.scene as GameScene).time.now;
+    const level = (this.scene as GameScene).level;
+    if (level && this.y > level.heightPx + 80) {
+      this.kill();
+      return;
+    }
     this.drawHealthBar();
     if (gameState.isStunActive(time)) {
       this.setVelocityX(0);
@@ -69,7 +74,6 @@ export class RelayWarden extends Enemy {
     else if (this.hp === 2) this.setTint(0xffbd66);
     else this.clearTint();
 
-    const level = (this.scene as GameScene).level;
     const hitWall =
       (this.direction < 0 && this.body.blocked.left) ||
       (this.direction > 0 && this.body.blocked.right);
